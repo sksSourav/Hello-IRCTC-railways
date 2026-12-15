@@ -184,14 +184,24 @@ async function load(){
   const m=new Map();
   for(const t of T)for(let j=1;j<t.k;j++){const a=t.f[j*4-4],b=t.f[j*4];const A=S[a],B=S[b];if(A.x==null||B.x==null||a===b)continue;
     const key=a<b?a*9000+b:b*9000+a;let v=m.get(key);if(v===undefined){const rk=Math.abs(t.f[j*4+3]-t.f[j*4-1]);if(!SH.has(key)&&hk(A,B)>rk*1.5+25){m.set(key,-1);continue}m.set(key,1)}else if(v>0)m.set(key,v+1)}
-  NET=[[1,3,.5],[3,15,.9],[15,1e9,1.5]].map(([lo,hi,w])=>{const P=new Path2D();for(const[key,v]of m){if(v<lo||v>=hi)continue;const f=hop(Math.floor(key/9000),key%9000);P.moveTo(f[0],f[1]);for(let i=2;i<f.length;i+=2)P.lineTo(f[i],f[i+1])}return{P,w}});
+  NET=[[1,3,.5],[3,15,.9],[15,1e9,1.5]].map(([lo,hi,w])=>{const P=new Path2D();for(const[key,v]of m){if(v<lo||v>=hi)continue;const f=hop(Math.floor(key/9000),key%9000);smooth(P,f,idn,idn,false)}return{P,w}});
   if(SH.size){$('attr').style.display='block';$('osmsrc').hidden=false}ready=true;$('load').remove();draw();start();
 }
 
 // projected points of the hop from station a to station b: real track if known, else a straight line
 const hopCache=new Map();
-function hop(a,b){const k=a<b?a*9000+b:b*9000+a,f=SH.get(k);if(!f){const A=S[a],B=S[b];return[A.x,A.y,B.x,B.y]}
+function hop(a,b){const k=a<b?a*9000+b:b*9000+a;let f=SH.get(k);
+  if(!f){f=hopCache.get(-k);if(!f){const lo=Math.min(a,b),hi=Math.max(a,b),A=S[lo],B=S[hi];f=arc(A.x,A.y,B.x,B.y);hopCache.set(-k,f)}}
   if(a<b)return f;let r=hopCache.get(k);if(!r){r=new Float32Array(f.length);for(let i=0;i<f.length;i+=2){r[i]=f[f.length-2-i];r[i+1]=f[f.length-1-i]}hopCache.set(k,r)}return r}
+// a gentle curve (quadratic Bezier, sampled) for hops without a known track; always bows to the same side of lower->higher station
+function arc(x0,y0,x1,y1){const dx=x1-x0,dy=y1-y0,d=Math.hypot(dx,dy),n=Math.max(4,Math.min(24,Math.ceil(d*600)));
+  const cx_=(x0+x1)/2-dy*.16,cy_=(y0+y1)/2+dx*.16,f=new Float32Array((n+1)*2);
+  for(let i=0;i<=n;i++){const t=i/n,u=1-t;f[2*i]=u*u*x0+2*u*t*cx_+t*t*x1;f[2*i+1]=u*u*y0+2*u*t*cy_+t*t*y1}return f}
+// add a polyline to a path/context as a smooth curve (quadratic through midpoints); tx/ty map coordinates, pen=true continues the current subpath
+function smooth(c,f,tx,ty,pen){const n=f.length/2;if(n<2)return;let x=tx(f[0]),y=ty(f[1]);pen?c.lineTo(x,y):c.moveTo(x,y);
+  for(let i=1;i<n-1;i++){const px=tx(f[2*i]),py=ty(f[2*i+1]),qx=tx(f[2*i+2]),qy=ty(f[2*i+3]);c.quadraticCurveTo(px,py,(px+qx)/2,(py+qy)/2)}
+  c.lineTo(tx(f[2*n-2]),ty(f[2*n-1]))}
+const idn=v=>v;
 
 // ---------- map ----------
 const cv=$('cv'),cx=cv.getContext('2d'),wrap=$('mapwrap');
@@ -238,7 +248,7 @@ function render(){
   HL.trains.forEach((h,ti)=>{const t=h.t;const col=HL.single?C.hi:PAL[ti%PAL.length];cols.push(col);cx.beginPath();let pen=false;
     const a=HL.part?h.i:0,b=HL.part?h.j:t.k-1;
     for(let j=a;j<b;j++){const A=S[t.f[j*4]],B=S[t.f[j*4+4]];if(A.x==null||B.x==null){pen=false;continue}const f=hop(A.i,B.i);
-      for(let i=0;i<f.length;i+=2){const x=sx(f[i]),y=sy(f[i+1]);pen?cx.lineTo(x,y):cx.moveTo(x,y);pen=true}}
+      smooth(cx,f,sx,sy,pen);pen=true}
     cx.lineWidth=HL.single?4:HL.many?2.2:3;cx.strokeStyle=col;cx.lineJoin='round';cx.lineCap='round';cx.globalAlpha=HL.many?.7:.95;cx.stroke();cx.globalAlpha=1;
     if(HL.single){for(let j=0;j<t.k;j++){const s=S[t.f[j*4]];if(s.x==null)continue;cx.beginPath();cx.arc(sx(s.x),sy(s.y),3.5,0,6.283);cx.fillStyle=C.bg;cx.fill();cx.lineWidth=2;cx.strokeStyle=col;cx.stroke()}}});
   for(const[i,col]of HL.marks){const s=S[i];if(s.x==null)continue;cx.beginPath();cx.arc(sx(s.x),sy(s.y),7,0,6.283);cx.fillStyle=C[col]||col;cx.fill();cx.lineWidth=2.5;cx.strokeStyle=C.bg;cx.stroke()}
