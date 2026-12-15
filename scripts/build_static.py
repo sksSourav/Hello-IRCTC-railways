@@ -4,7 +4,7 @@
     python scripts/build_db.py          # first, so data/railways.db exists
     python scripts/build_static.py      # writes dist/
 
-dist/index.html + dist/data/*.json     for GitHub Pages or any static host
+dist/index.html + dist/data/*.js     for GitHub Pages or any static host; also opens from disk (double-click)
 dist/hello-irctc-railways.html         ONE self-contained file (data and font inside), works offline
 
 Test locally:  python -m http.server 8080 --directory dist     (then open http://localhost:8080)
@@ -46,6 +46,9 @@ def main():
         data[n] = r.get_data(as_text=True)
         with open(os.path.join(out, "data", f"{n}.json"), "w", encoding="utf-8") as f:
             f.write(data[n])
+        # the same data as a script: <script src> works when index.html is opened from disk (file://), fetch() does not
+        with open(os.path.join(out, "data", f"{n}.js"), "w", encoding="utf-8") as f:
+            f.write(f'(window.RAIL_INLINE=window.RAIL_INLINE||{{}}).{n}=' + js_safe(data[n]) + ";")
 
     # OpenStreetMap-derived files are offered under the ODbL, as the server does
     if json.loads(data["shapes"]):
@@ -62,7 +65,7 @@ def main():
 
     # 1) static site: page + data files + font
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
-        f.write(page.replace(marker, '<script>window.RAIL_DATA="data/"</script>'))
+        f.write(page.replace(marker, '<script>window.RAIL_DATA="data/";window.RAIL_SCRIPTS=1</script>'))
     shutil.copytree(os.path.join(STATIC, "fonts"), os.path.join(out, "fonts"))
     open(os.path.join(out, ".nojekyll"), "w").close()  # GitHub Pages: serve files as they are
 

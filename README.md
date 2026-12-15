@@ -126,7 +126,7 @@ python scripts/build_static.py        # writes dist/
 
 | Output | Use |
 |---|---|
-| `dist/index.html` + `dist/data/*.json` + `dist/fonts/` | upload to GitHub Pages, Netlify, Cloudflare Pages or any static host |
+| `dist/index.html` + `dist/data/` + `dist/fonts/` | upload to GitHub Pages, Netlify, Cloudflare Pages or any static host. Data loads through script tags, so double-clicking `dist/index.html` works too |
 | `dist/hello-irctc-railways.html` | **one self-contained file** (data and font inside, about 4 MB, more with track data). Works offline; copy it, email it, open it from disk |
 
 **Test it**

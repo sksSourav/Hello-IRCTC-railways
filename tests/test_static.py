@@ -25,6 +25,8 @@ class StaticBuildTest(unittest.TestCase):
         for n in ("states", "stations", "trains", "shapes"):
             self.assertIsInstance(json.loads(self.read("data", n + ".json")), list, n)
         self.assertIn('window.RAIL_DATA="data/"', self.read("index.html"))
+        for n in ("states", "stations", "trains", "shapes"):  # loaded by <script src>, so index.html also works from file://
+            self.assertTrue(self.read("data", n + ".js").startswith("(window.RAIL_INLINE=window.RAIL_INLINE||{})." + n + "="), n)
         self.assertTrue(os.path.exists(os.path.join(self.out, "fonts", "Figtree-Variable.woff2")))
         self.assertTrue(os.path.exists(os.path.join(self.out, ".nojekyll")))
 
