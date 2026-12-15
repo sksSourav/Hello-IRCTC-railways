@@ -1,0 +1,17 @@
+# systemd unit for running without Docker.
+# Assumes the project is in /opt/india-rail-routes with a virtualenv in .venv:
+#   sudo cp deploy/india-rail-routes.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now india-rail-routes
+
+[Unit]
+Description=India rail routes web app
+After=network.target
+
+[Service]
+User=www-data
+WorkingDirectory=/opt/india-rail-routes
+ExecStart=/opt/india-rail-routes/.venv/bin/gunicorn -w 2 -b 127.0.0.1:8000 app.server:app
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,7 @@
+# One-click deploy on Render: New > Blueprint > pick this repository.
+services:
+  - type: web
+    name: india-rail-routes
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health

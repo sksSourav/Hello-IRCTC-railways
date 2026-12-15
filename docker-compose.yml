@@ -1,0 +1,7 @@
+services:
+  web:
+    build: .
+    image: india-rail-routes
+    restart: unless-stopped
+    ports:
+      - "8000:8000"

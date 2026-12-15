@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>India rail routes</title>
+<style>
+@font-face{font-family:Figtree;src:url(fonts/Figtree-Variable.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#11151c,#e8ebf0);--mut:light-dark(#5b6472,#9aa3b2);--land:light-dark(#f3f1ec,#1a2029);--land2:light-dark(#ebe8e1,#202733);--edge:light-dark(#b9b2a3,#465061);--line:light-dark(#e6261f,#ff5a4f);--hi:light-dark(#0a5cff,#5b93ff);--ok:light-dark(#00a05a,#2ccf86);--card:light-dark(#f6f7f9,#161b23);--bd:light-dark(#e2e5ea,#2a313c);--sea:light-dark(#eef4f8,#0b1420)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.05;font-weight:800;margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1240px;margin:0 auto;padding:20px 16px 8px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:end;justify-content:space-between}
+header p{margin:0;color:var(--mut);font-size:15px}
+main{max-width:1240px;margin:0 auto;padding:8px 16px 32px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+#mapwrap{position:relative;background:var(--sea);border-radius:14px;overflow:hidden;height:min(80vh,780px);touch-action:none}
+@media(max-width:860px){#mapwrap{height:58vh}}
+#cv{width:100%;height:100%;display:block;cursor:grab}
+#cv.drag{cursor:grabbing}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.zoom button[aria-pressed=true]{background:#d4007a;color:#fff;border-color:#d4007a}
+.zoom button{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);font-size:22px;font-weight:600;cursor:pointer}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:6px;display:none;white-space:nowrap}
+#attr{position:absolute;left:8px;top:8px;font-size:12px;color:var(--mut);background:color-mix(in srgb,var(--bg) 85%,transparent);padding:2px 6px;border-radius:5px;display:none}#attr a{color:inherit}
+#legend{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--mut);background:color-mix(in srgb,var(--bg) 85%,transparent);padding:4px 8px;border-radius:6px}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--sea) 70%,transparent)}
+#load div{background:var(--bg);padding:14px 18px;border-radius:12px;min-width:240px;font-size:15px;box-shadow:0 2px 10px #0002}
+#load i{display:block;height:6px;border-radius:3px;background:var(--card);margin-top:8px;overflow:hidden}
+#load b{display:block;height:100%;width:0;background:var(--line)}
+</style>
+<header>
+  <h1>India rail routes</h1>
+  <p>11,112 trains · 8,148 stations · trace a train, inspect a station, or plan a journey.</p>
+</header>
+<main>
+<section id="mapwrap" aria-label="Map of India with state borders and train routes">
+  <canvas id="cv"></canvas>
+  <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset view" style="font-size:15px">⟲</button><button id="pinmode" aria-label="Pin mode: tap stations to pin or unpin" aria-pressed="false" title="Pin stations"><svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 21C8 16 2 13 2 8a8 8 0 0 1 16 0c0 5-6 8-8 13z" fill="currentColor"/><circle cx="10" cy="8" r="3" fill="var(--bg)"/></svg></button></div>
+  <div id="tip"></div>
+  <div id="legend">Drag to pan · scroll or pinch to zoom · tap a station</div>
+  <div id="attr">Tracks © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="#sources" id="odbl">ODbL</a></div>
+  <div id="load"><div><span id="loadtxt">Loading timetable…</span><i><b id="loadbar"></b></i></div></div>
+</section>
+
+<style>
+#panel{display:flex;flex-direction:column;gap:14px}
+#pins{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;color:var(--mut)}
+#pins .pc{display:inline-flex;align-items:center;border-radius:99px;background:color-mix(in srgb,#d4007a 12%,var(--bg));border:1px solid color-mix(in srgb,#d4007a 40%,transparent);color:var(--ink);overflow:hidden}
+#pins .pc button{border:0;background:none;cursor:pointer;min-height:36px;padding:0 6px 0 12px;font-weight:600}
+#pins .pc button+button{padding:0 12px 0 6px;color:var(--mut);font-size:18px}
+.pinb{display:inline-flex;align-items:center;gap:6px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--card);padding:5px;border-radius:12px}
+.tabs button{min-height:44px;border:0;border-radius:9px;background:none;font-weight:600;cursor:pointer;color:var(--mut)}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0002}
+.pane{display:none;flex-direction:column;gap:12px}.pane.on{display:flex}
+label{font-size:14px;font-weight:600;color:var(--mut);display:block;margin-bottom:4px}
+.in{width:100%;min-height:46px;font-size:16px;padding:8px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg)}
+.ac{position:relative}
+.sug{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:5;background:var(--bg);border:1px solid var(--bd);border-radius:10px;box-shadow:0 6px 18px #0003;max-height:320px;overflow:auto;display:none}
+.sug button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;background:none;padding:10px 12px;min-height:44px;cursor:pointer}
+.sug button:hover,.sug button.a{background:var(--card)}
+.sug small{color:var(--mut);white-space:nowrap}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.btn{min-height:44px;border:1px solid var(--bd);background:var(--bg);border-radius:10px;cursor:pointer;font-weight:600;padding:0 14px}
+.sum{font-size:15px;color:var(--mut);margin:0}
+.sum b{color:var(--ink)}
+.list{display:flex;flex-direction:column;gap:8px;max-height:min(58vh,600px);overflow:auto;padding-right:2px}
+.tr{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;background:var(--bg);cursor:pointer;text-align:left;width:100%}
+.tr:hover{border-color:var(--hi)}
+.tr .t{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.tr .n{font-weight:800;color:var(--line)}
+.tr .nm{font-weight:600}
+.tr .sub{font-size:14px;color:var(--mut)}
+.tr .tm{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-top:4px;font-size:15px}
+.tr .tm b{font-size:18px}
+.stops{list-style:none;margin:0;padding:0}
+.stops li{position:relative;padding:6px 0 6px 28px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;cursor:pointer}
+.stops li::before{content:"";position:absolute;left:9px;top:0;bottom:0;width:4px;background:var(--line)}
+.stops li:first-child::before{top:50%}.stops li:last-child::before{bottom:50%}
+.stops li::after{content:"";position:absolute;left:4px;top:50%;margin-top:-7px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:3px solid var(--line);box-sizing:border-box}
+.stops .c{color:var(--mut);font-size:13px}
+.stops .k{color:var(--mut);font-size:13px;text-align:right;white-space:nowrap}
+.stops .tt{font-size:14px;white-space:nowrap;text-align:right}
+.note{font-size:13px;color:var(--mut);border-top:1px solid var(--bd);padding-top:10px;margin:0}
+.note summary{cursor:pointer;font-weight:600;min-height:32px}.note ul{margin:6px 0 0;padding-left:18px}.note li{margin:4px 0}.note a{color:inherit}
+.empty{color:var(--mut);font-size:15px;padding:8px 0}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--card);color:var(--mut)}
+.more{width:100%}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ctl select{min-height:40px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);padding:4px 10px;font-size:15px}
+</style>
+<section id="panel">
+  <div id="pins" aria-live="polite"></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-train" aria-selected="true">Train</button>
+    <button role="tab" id="t-station" aria-selected="false">Station</button>
+    <button role="tab" id="t-journey" aria-selected="false">Journey</button>
+  </div>
+
+  <div class="pane on" id="p-train">
+    <div class="ac"><label for="trainIn">Train number or name</label>
+    <input class="in" id="trainIn" placeholder="e.g. 12951 or Rajdhani" autocomplete="off"><div class="sug"></div></div>
+    <div id="trainOut"><p class="empty">Choose a train to draw its route with every stop and time.</p></div>
+  </div>
+
+  <div class="pane" id="p-station">
+    <div class="ac"><label for="stIn">Station name or code</label>
+    <input class="in" id="stIn" placeholder="e.g. Bhopal or BPL" autocomplete="off"><div class="sug"></div></div>
+    <div id="stOut"><p class="empty">Choose a station, or tap one on the map.</p></div>
+  </div>
+
+  <div class="pane" id="p-journey">
+    <div class="row">
+      <div class="ac"><label for="fromIn">From</label><input class="in" id="fromIn" placeholder="Start station" autocomplete="off"><div class="sug"></div></div>
+      <div class="ac"><label for="toIn">To</label><input class="in" id="toIn" placeholder="End station" autocomplete="off"><div class="sug"></div></div>
+    </div>
+    <div class="row">
+      <div><label for="rad">Include stations within</label>
+      <select class="in" id="rad"><option value="0">Exact stations only</option><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option></select></div>
+      <div><label for="jsort">Sort by</label>
+      <select class="in" id="jsort"><option value="dep">Departure time</option><option value="dur">Travel time</option><option value="near">Closest stations</option></select></div>
+    </div>
+    <button class="btn" id="swap">⇅ Swap from and to</button>
+    <div id="jOut"><p class="empty">Pick a start and an end station to find trains between them.</p></div>
+  </div>
+
+  <details class="note" id="sources"><summary>Data sources and licences</summary>
+    <ul>
+      <li><b>Timetable:</b> Indian Railways timetable as of December 2017 (file Train_details_22122017.csv: 11,112 trains, 186,000 stops). It has no days of the week, and times may have changed since 2017, so check NTES or IRCTC before travelling.</li>
+      <li><b>Station positions:</b> <a href="https://github.com/datameet/railways">datameet/railways</a>, CC0. Some positions are estimated along the route; a few are missing.</li>
+      <li><b>State borders:</b> <a href="https://github.com/udit-001/india-maps-data">india-maps-data</a> by udit-001.</li>
+      <li id="osmsrc" hidden><b>Track shapes:</b> contains information from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, © OpenStreetMap contributors, made available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License (ODbL) 1.0</a>. The derived track data is free to download under the same licence: <a id="osmdl" href="api/download/osm-tracks.geojson">track shapes (GeoJSON)</a>. Where no track match was found, routes are straight lines between stops.</li>
+      <li><b>Font:</b> <a href="https://github.com/erikdkennedy/figtree">Figtree</a>, SIL Open Font License 1.1.</li>
+    </ul>
+  </details>
+</section>
+</main>
+
+<script>
+{
+// ---------- state ----------
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S=[],T=[],G=[],SI=null,CODE={},NET=null,SH=new Map(),ready=false;
+const K=0.92,PX=lon=>(lon-68)*K,PY=lat=>37.6-lat;
+const rad=x=>x*Math.PI/180;
+const hk=(a,b)=>{const dl=rad(b.lat-a.lat),dn=rad(b.lon-a.lon);const h=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;return 12742*Math.asin(Math.sqrt(h))};
+const fm=m=>m<0?'—':String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const dur=m=>`${Math.floor(m/60)}h ${String(m%60).padStart(2,'0')}m`;
+
+// ---------- loading ----------
+async function get(url,total,onp,ont){const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);const u=+r.headers.get('X-Uncompressed-Length');if(u&&ont)ont(u);const rd=r.body.getReader();const parts=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;onp(n)}const b=new Uint8Array(n);let o=0;for(const p of parts){b.set(p,o);o+=p.length}return JSON.parse(new TextDecoder().decode(b))}
+async function load(){
+  const sizes=[70000,400000,3400000,500000],got=[0,0,0,0];
+  const upd=()=>{const g=got.reduce((a,b)=>a+b),tot=sizes.reduce((a,b)=>a+b);$('loadbar').style.width=Math.min(100,g/tot*100)+'%';$('loadtxt').textContent=`Loading timetable… ${(g/1048576).toFixed(1)} of ${(tot/1048576).toFixed(1)} MB`};
+  const [g,s,t,sh]=await Promise.all(['states','stations','trains','shapes'].map((u,i)=>get(`api/bundle/${u}.json`,sizes[i],n=>{got[i]=n;upd()},n=>{sizes[i]=n;upd()})));
+  G=g.map(st=>({n:st.n,r:st.r.map(r=>{const a=new Float32Array(r.length);for(let i=0;i<r.length;i+=2){a[i]=PX(r[i]);a[i+1]=PY(r[i+1])}return a}),bb:null}));
+  for(const st of G){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,area=0,cx=0,cy=0;for(const r of st.r){for(let i=0;i<r.length;i+=2){x0=Math.min(x0,r[i]);x1=Math.max(x1,r[i]);y0=Math.min(y0,r[i+1]);y1=Math.max(y1,r[i+1])}
+    let a=0,sx=0,sy=0;for(let i=0;i<r.length-2;i+=2){const c=r[i]*r[i+3]-r[i+2]*r[i+1];a+=c;sx+=(r[i]+r[i+2])*c;sy+=(r[i+1]+r[i+3])*c}if(Math.abs(a)>Math.abs(area)){area=a;cx=sx/(3*a);cy=sy/(3*a)}}st.bb=[x0,y0,x1,y1];st.cx=cx;st.cy=cy;st.big=(x1-x0)*(y1-y0)}
+  S=s.map(([c,n,lat,lon,st,est,cnt],i)=>({i,c,n,lat,lon,st,est,cnt,x:lat==null?null:PX(lon),y:lat==null?null:PY(lat)}));
+  S.forEach(x=>CODE[x.c]=x.i);
+  T=t.map(([n,nm,f],i)=>{const k=f.length/4;const abs=new Int32Array(k*2);let day=0,prev=-1;
+    for(let j=0;j<k;j++){let a=f[j*4+1],d=f[j*4+2];if(a>=0){if(prev>=0&&a<prev)day++;abs[j*2]=day*1440+a;prev=a}else abs[j*2]=-1;
+      if(d>=0){if(prev>=0&&d<prev)day++;abs[j*2+1]=day*1440+d;prev=d}else abs[j*2+1]=-1}
+    return{i,n,nm,f,k,abs}});
+  // station -> trains index
+  const cnt=new Int32Array(S.length);for(const t of T)for(let j=0;j<t.k;j++)cnt[t.f[j*4]]++;
+  const off=new Int32Array(S.length+1);for(let i=0;i<S.length;i++)off[i+1]=off[i]+cnt[i];
+  const fill=off.slice(0,-1),tr=new Int32Array(off[S.length]),pos=new Int32Array(off[S.length]);
+  for(const t of T)for(let j=0;j<t.k;j++){const s=t.f[j*4];tr[fill[s]]=t.i;pos[fill[s]]=j;fill[s]++}
+  SI={off,tr,pos};
+  // OpenStreetMap track shapes between consecutive stops (projected, oriented from lower to higher station id)
+  for(const[a,b,e]of sh){const n=e.length/2,f=new Float32Array(n*2);let la=0,lo=0;for(let i=0;i<n;i++){la+=e[2*i];lo+=e[2*i+1];f[2*i]=PX(lo/1e5);f[2*i+1]=PY(la/1e5)}SH.set(a*9000+b,f)}
+  // unique network hops, drawn along the track where a shape exists
+  const m=new Map();
+  for(const t of T)for(let j=1;j<t.k;j++){const a=t.f[j*4-4],b=t.f[j*4];const A=S[a],B=S[b];if(A.x==null||B.x==null||a===b)continue;
+    const key=a<b?a*9000+b:b*9000+a;let v=m.get(key);if(v===undefined){const rk=Math.abs(t.f[j*4+3]-t.f[j*4-1]);if(!SH.has(key)&&hk(A,B)>rk*1.5+25){m.set(key,-1);continue}m.set(key,1)}else if(v>0)m.set(key,v+1)}
+  NET=[[1,3,.5],[3,15,.9],[15,1e9,1.5]].map(([lo,hi,w])=>{const P=new Path2D();for(const[key,v]of m){if(v<lo||v>=hi)continue;const f=hop(Math.floor(key/9000),key%9000);P.moveTo(f[0],f[1]);for(let i=2;i<f.length;i+=2)P.lineTo(f[i],f[i+1])}return{P,w}});
+  if(SH.size){$('attr').style.display='block';$('osmsrc').hidden=false}ready=true;$('load').remove();draw();start();
+}
+
+// projected points of the hop from station a to station b: real track if known, else a straight line
+const hopCache=new Map();
+function hop(a,b){const k=a<b?a*9000+b:b*9000+a,f=SH.get(k);if(!f){const A=S[a],B=S[b];return[A.x,A.y,B.x,B.y]}
+  if(a<b)return f;let r=hopCache.get(k);if(!r){r=new Float32Array(f.length);for(let i=0;i<f.length;i+=2){r[i]=f[f.length-2-i];r[i+1]=f[f.length-1-i]}hopCache.set(k,r)}return r}
+
+// ---------- map ----------
+const cv=$('cv'),cx=cv.getContext('2d'),wrap=$('mapwrap');
+const HOME={x0:PX(68),y0:PY(37.2),x1:PX(97.5),y1:PY(6.5)};
+let V={k:1,ox:0,oy:0},dpr=1,Wd=0,Ht=0;
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let C={};const readColors=()=>{const p=document.createElement('div');document.body.appendChild(p);for(const v of['--land','--land2','--edge','--line','--hi','--ok','--ink','--bg','--mut','--sea']){p.style.color=`var(${v})`;C[v.slice(2)]=getComputedStyle(p).color}p.remove()};
+function size(){dpr=Math.min(2,window.devicePixelRatio||1);Wd=wrap.clientWidth;Ht=wrap.clientHeight;cv.width=Wd*dpr;cv.height=Ht*dpr;readColors();draw()}
+function fitBox(x0,y0,x1,y1,pad=24){const w=x1-x0,h=y1-y0;const k=Math.min((Wd-pad*2)/Math.max(w,.05),(Ht-pad*2)/Math.max(h,.05));V.k=Math.min(k,4000);V.ox=Wd/2-(x0+w/2)*V.k;V.oy=Ht/2-(y0+h/2)*V.k;draw()}
+const home=()=>fitBox(HOME.x0,HOME.y0,HOME.x1,HOME.y1,10);
+const sx=x=>x*V.k+V.ox,sy=y=>y*V.k+V.oy;
+let HL={trains:[],marks:[],single:false,part:false},raf=0;
+const ALWAYS=new Set(['BLGR']),PINC='#d4007a';let PINS=new Set(),pinMode=false;
+const homeK=()=>Math.min((Wd-20)/(HOME.x1-HOME.x0),(Ht-20)/(HOME.y1-HOME.y0));
+const PAL=['#0a5cff','#e6261f','#00a05a','#ff8a00','#8a3ffc','#0099b0','#d4007a','#6b7a00'];
+function draw(){if(raf)return;raf=requestAnimationFrame(render)}
+function render(){
+  raf=0;if(!Wd)return;
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,Wd,Ht);
+  cx.setTransform(dpr*V.k,0,0,dpr*V.k,dpr*V.ox,dpr*V.oy);
+  // states
+  const lw=1/V.k;
+  G.forEach((st,i)=>{cx.beginPath();for(const r of st.r){cx.moveTo(r[0],r[1]);for(let j=2;j<r.length;j+=2)cx.lineTo(r[j],r[j+1]);cx.closePath()}cx.fillStyle=i%2?C.land2:C.land;cx.fill();cx.lineWidth=lw*.8;cx.strokeStyle=C.edge;cx.stroke()});
+  // network: red normally, grey and faint when trains are highlighted
+  if(NET){const dim=HL.trains.length>0;
+    for(const{P,w}of NET){
+      cx.lineWidth=lw*w*(V.k>60?1.4:1);cx.strokeStyle=dim?C.mut:C.line;cx.globalAlpha=dim?.13:.5;cx.lineCap='round';cx.lineJoin='round';cx.stroke(P)}cx.globalAlpha=1}
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  // state labels
+  cx.font='600 11px Figtree,system-ui';cx.textAlign='center';cx.fillStyle=C.mut;cx.globalAlpha=.75;
+  for(const st of G){const w=(st.bb[2]-st.bb[0])*V.k;if(w<70||w>Wd*3)continue;const x=sx(st.cx),y=sy(st.cy);if(x<0||x>Wd||y<0||y>Ht)continue;cx.fillText(st.n,x,y)}
+  cx.globalAlpha=1;cx.textAlign='left';
+  // stations
+  const dimS=HL.trains.length>0;
+  const minCnt=V.k<40?60:V.k<80?25:V.k<160?8:V.k<350?2:0;
+  const r0=V.k<80?1.8:V.k<250?2.4:3;
+  cx.lineWidth=1;cx.strokeStyle=C.ink;cx.fillStyle=C.bg;cx.globalAlpha=dimS?.45:1;
+  const lab=[];
+  for(const s of S){const keep=ALWAYS.has(s.c);if(s.x==null||(s.cnt<minCnt&&!keep))continue;const x=sx(s.x),y=sy(s.y);if(x<-5||x>Wd+5||y<-5||y>Ht+5)continue;cx.beginPath();cx.arc(x,y,s.cnt>150||keep?r0+.8:r0,0,6.283);cx.fill();cx.stroke();
+    if(!keep&&s.cnt>=(V.k<40?250:V.k<80?120:V.k<160?50:V.k<350?15:3))lab.push([s,x,y])}
+  cx.globalAlpha=1;
+  // highlighted trains
+  const cols=[];
+  HL.trains.forEach((h,ti)=>{const t=h.t;const col=HL.single?C.hi:PAL[ti%PAL.length];cols.push(col);cx.beginPath();let pen=false;
+    const a=HL.part?h.i:0,b=HL.part?h.j:t.k-1;
+    for(let j=a;j<b;j++){const A=S[t.f[j*4]],B=S[t.f[j*4+4]];if(A.x==null||B.x==null){pen=false;continue}const f=hop(A.i,B.i);
+      for(let i=0;i<f.length;i+=2){const x=sx(f[i]),y=sy(f[i+1]);pen?cx.lineTo(x,y):cx.moveTo(x,y);pen=true}}
+    cx.lineWidth=HL.single?4:HL.many?2.2:3;cx.strokeStyle=col;cx.lineJoin='round';cx.lineCap='round';cx.globalAlpha=HL.many?.7:.95;cx.stroke();cx.globalAlpha=1;
+    if(HL.single){for(let j=0;j<t.k;j++){const s=S[t.f[j*4]];if(s.x==null)continue;cx.beginPath();cx.arc(sx(s.x),sy(s.y),3.5,0,6.283);cx.fillStyle=C.bg;cx.fill();cx.lineWidth=2;cx.strokeStyle=col;cx.stroke()}}});
+  for(const[i,col]of HL.marks){const s=S[i];if(s.x==null)continue;cx.beginPath();cx.arc(sx(s.x),sy(s.y),7,0,6.283);cx.fillStyle=C[col]||col;cx.fill();cx.lineWidth=2.5;cx.strokeStyle=C.bg;cx.stroke()}
+  // pinned stations
+  for(const i of PINS){const s=S[i];if(!s||s.x==null)continue;const x=sx(s.x),y=sy(s.y);if(x<-20||x>Wd+20||y<-30||y>Ht+20)continue;
+    cx.beginPath();cx.moveTo(x,y);cx.bezierCurveTo(x-3,y-6,x-8,y-10,x-8,y-15);cx.arc(x,y-15,8,Math.PI,0);cx.bezierCurveTo(x+8,y-10,x+3,y-6,x,y);cx.closePath();cx.fillStyle=PINC;cx.fill();cx.lineWidth=1.5;cx.strokeStyle=C.bg;cx.stroke();
+    cx.beginPath();cx.arc(x,y-15,3,0,6.283);cx.fillStyle=C.bg;cx.fill()}
+  const placed=[];
+  const hit=(x0,y0,x1,y1)=>{for(const q of placed)if(x0<q[2]&&x1>q[0]&&y0<q[3]&&y1>q[1])return true;return false};
+  // train number and name along each visible active line, once zoomed in
+  if(HL.trains.length&&(V.k>homeK()*1.6||HL.trains.length<=3)){
+    // screen segments of every highlighted train, bucketed in a 64px grid
+    const GS=64,grid=new Map(),SG=[];
+    HL.trains.forEach((h,ti)=>{const t=h.t,a=HL.part?h.i:0,b=HL.part?h.j:t.k-1;
+      for(let j=a;j<b;j++){const A=S[t.f[j*4]],B=S[t.f[j*4+4]];if(A.x==null||B.x==null)continue;const f=hop(A.i,B.i);
+       for(let q=0;q<f.length-2;q+=2){
+        const x1=sx(f[q]),y1=sy(f[q+1]),x2=sx(f[q+2]),y2=sy(f[q+3]);
+        if(Math.max(x1,x2)<-50||Math.min(x1,x2)>Wd+50||Math.max(y1,y2)<-50||Math.min(y1,y2)>Ht+50)continue;
+        const id=SG.length;SG.push([x1,y1,x2,y2,ti]);
+        const c0=Math.floor(Math.min(x1,x2)/GS),c1=Math.floor(Math.max(x1,x2)/GS),r0=Math.floor(Math.min(y1,y2)/GS),r1=Math.floor(Math.max(y1,y2)/GS);
+        if((c1-c0+1)*(r1-r0+1)>400)continue;
+        for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++){const k=c*10007+r;let L=grid.get(k);if(!L)grid.set(k,L=[]);L.push(id)}}}});
+    // does any other train's segment cross the rotated box (centre cx0,cy0, angle a, half sizes hw,hh)?
+    const crosses=(cx0,cy0,a,hw,hh,ti)=>{const co=Math.cos(a),si=Math.sin(a);const ex=Math.abs(co)*hw+Math.abs(si)*hh,ey=Math.abs(si)*hw+Math.abs(co)*hh;
+      const seen=new Set();
+      for(let c=Math.floor((cx0-ex)/GS);c<=Math.floor((cx0+ex)/GS);c++)for(let r=Math.floor((cy0-ey)/GS);r<=Math.floor((cy0+ey)/GS);r++){const L=grid.get(c*10007+r);if(!L)continue;
+        for(const id of L){if(seen.has(id))continue;seen.add(id);const g=SG[id];if(g[4]===ti)continue;
+          // into box frame
+          let dx=g[0]-cx0,dy=g[1]-cy0;const px=dx*co+dy*si,py=-dx*si+dy*co;dx=g[2]-cx0;dy=g[3]-cy0;const qx=dx*co+dy*si,qy=-dx*si+dy*co;
+          // Liang-Barsky clip against [-hw,hw]x[-hh,hh]
+          let t0=0,t1=1;const ux=qx-px,uy=qy-py;let ok=true;
+          for(const[pp,qq]of[[-ux,px+hw],[ux,hw-px],[-uy,py+hh],[uy,hh-py]]){if(pp===0){if(qq<0){ok=false;break}}else{const r2=qq/pp;if(pp<0){if(r2>t1){ok=false;break}if(r2>t0)t0=r2}else{if(r2<t0){ok=false;break}if(r2<t1)t1=r2}}}
+          if(ok)return true}}
+      return false};
+    const LW=HL.single?4:HL.many?2.2:3;let shown=0;
+    HL.trains.forEach((h,ti)=>{if(shown>=80)return;const t=h.t,txt=`${t.n} ${t.nm}`,cand=[];
+      for(const g of SG){if(g[4]!==ti)continue;const mx=(g[0]+g[2])/2,my=(g[1]+g[3])/2;if(mx<30||mx>Wd-30||my<20||my>Ht-20)continue;cand.push([Math.hypot(g[2]-g[0],g[3]-g[1]),g])}
+      cand.sort((p,q)=>q[0]-p[0]);
+      done:for(const[len,g]of cand.slice(0,10)){let a=Math.atan2(g[3]-g[1],g[2]-g[0]);if(a>Math.PI/2)a-=Math.PI;else if(a<-Math.PI/2)a+=Math.PI;
+        const nx=-Math.sin(a),ny=Math.cos(a),mx=(g[0]+g[2])/2,my=(g[1]+g[3])/2;
+        for(let fs=12;fs>=8;fs--){cx.font=`700 ${fs}px Figtree,system-ui`;const w=cx.measureText(txt).width+4;if(w>len*.9)continue;const hh=fs*.65;
+          for(const side of[-1,1]){const off=side*(LW/2+1.5+hh),c0=mx+nx*off,c1=my+ny*off;
+            const ex=Math.abs(Math.cos(a))*w/2+Math.abs(Math.sin(a))*hh,ey=Math.abs(Math.sin(a))*w/2+Math.abs(Math.cos(a))*hh;
+            if(hit(c0-ex,c1-ey,c0+ex,c1+ey))continue;if(crosses(c0,c1,a,w/2,hh,ti))continue;
+            placed.push([c0-ex,c1-ey,c0+ex,c1+ey]);
+            cx.save();cx.translate(c0,c1);cx.rotate(a);cx.textAlign='center';cx.textBaseline='middle';cx.lineJoin='round';
+            cx.lineWidth=3;cx.strokeStyle=C.bg;cx.strokeText(txt,0,.5);cx.fillStyle=cols[ti];cx.fillText(txt,0,.5);cx.restore();shown++;break done}}}})}
+  // station labels
+  const hlab=HL.single&&HL.trains[0]?(()=>{const t=HL.trains[0].t,o=[];const step=Math.max(1,Math.ceil(t.k/(V.k<60?8:V.k<150?20:60)));for(let j=0;j<t.k;j++)if(j%step===0||j===t.k-1)o.push(S[t.f[j*4]]);return o})():HL.marks.map(m=>S[m[0]]);
+  const put=(s,x,y,bold,force,dy=0)=>{cx.font=(bold?'700 13px ':'600 11px ')+'Figtree,system-ui';const w=cx.measureText(s.n).width;const bx=x+6,by=y-(bold?8:6)-dy;if(!force&&hit(bx,by-12,bx+w,by+2))return;placed.push([bx,by-12,bx+w,by+2]);cx.lineWidth=3;cx.strokeStyle=C.bg;cx.strokeText(s.n,bx,by);cx.fillStyle=C.ink;cx.fillText(s.n,bx,by)};
+  for(const i of PINS){const s=S[i];if(s&&s.x!=null)put(s,sx(s.x)+4,sy(s.y),true,true,14)}
+  for(const s of S)if(ALWAYS.has(s.c)&&s.x!=null&&!PINS.has(s.i))put(s,sx(s.x),sy(s.y),true,true);
+  for(const s of hlab)if(s.x!=null&&!PINS.has(s.i))put(s,sx(s.x),sy(s.y),true);
+  lab.sort((a,b)=>b[0].cnt-a[0].cnt);for(const[s,x,y]of lab)put(s,x,y,false);
+}
+const zoomAt=(f,x,y)=>{const nk=Math.max(8,Math.min(5000,V.k*f));f=nk/V.k;V.ox=x-(x-V.ox)*f;V.oy=y-(y-V.oy)*f;V.k=nk;draw()};
+$('zin').onclick=()=>zoomAt(1.5,Wd/2,Ht/2);$('zout').onclick=()=>zoomAt(1/1.5,Wd/2,Ht/2);$('zreset').onclick=home;
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();zoomAt(e.deltaY>0?1/1.2:1.2,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+const P=new Map();let lastD=0,moved=0;
+cv.addEventListener('pointerdown',e=>{P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;cv.setPointerCapture(e.pointerId);cv.classList.add('drag')});
+cv.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)){hover(e);return}const p=P.get(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(P.size===1){V.ox+=e.clientX-p.x;V.oy+=e.clientY-p.y;moved+=Math.abs(e.clientX-p.x)+Math.abs(e.clientY-p.y);draw()}
+  else if(P.size===2){const[a,b]=[...P.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const r=cv.getBoundingClientRect();if(lastD)zoomAt(d/lastD,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);lastD=d;moved=99}});
+const up=e=>{P.delete(e.pointerId);if(P.size<2)lastD=0;if(!P.size)cv.classList.remove('drag')};
+cv.addEventListener('pointerup',e=>{up(e);if(moved<6){const s=nearest(e);if(s){if(pinMode)togglePin(s.i);else pickStation(s.i)}}});
+cv.addEventListener('pointercancel',up);cv.addEventListener('pointerleave',()=>$('tip').style.display='none');
+function nearest(e){if(!ready)return null;const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;const minCnt=V.k<40?60:V.k<80?25:V.k<160?8:V.k<350?2:0;let best=null,bd=14*14;
+  const cand=HL.single&&HL.trains[0]?[...Array(HL.trains[0].t.k)].map((_,j)=>S[HL.trains[0].t.f[j*4]]):[];
+  for(const s of cand.concat(S)){if(s.x==null||(s.cnt<minCnt&&!cand.includes(s)))continue;const dx=sx(s.x)-mx,dy=sy(s.y)-my,d=dx*dx+dy*dy;if(d<bd){bd=d;best=s}}return best}
+function hover(e){const s=nearest(e),tip=$('tip');if(!s){tip.style.display='none';return}const r=wrap.getBoundingClientRect();tip.textContent=`${s.n} (${s.c}) · ${SI.off[s.i+1]-SI.off[s.i]} trains`;tip.style.display='block';tip.style.left=Math.min(e.clientX-r.left+12,r.width-200)+'px';tip.style.top=(e.clientY-r.top+12)+'px'}
+function fitStations(list){const p=list.filter(s=>s&&s.x!=null);if(!p.length)return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const s of p){x0=Math.min(x0,s.x);x1=Math.max(x1,s.x);y0=Math.min(y0,s.y);y1=Math.max(y1,s.y)}const m=Math.max(.25,(x1-x0)*.08,(y1-y0)*.08);fitBox(x0-m,y0-m,x1+m,y1+m,30)}
+new ResizeObserver(size).observe(wrap);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readColors();draw()});
+new MutationObserver(()=>{readColors();draw()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+// ---------- pins ----------
+function savePins(){try{localStorage.setItem('rail-pins',JSON.stringify([...PINS].map(i=>S[i].c)))}catch(e){}}
+function loadPins(){try{const a=JSON.parse(localStorage.getItem('rail-pins')||'[]');PINS=new Set(a.map(c=>CODE[c]).filter(i=>i!=null))}catch(e){}}
+function renderPins(){const b=$('pins');b.innerHTML=PINS.size?'<span>Pinned</span>'+[...PINS].map(i=>`<span class="pc"><button data-go="${i}">${esc(S[i].n)}</button><button data-un="${i}" aria-label="Unpin ${esc(S[i].n)}">×</button></span>`).join(''):'<span>No pinned stations yet. Use the pin button on the map or on a station.</span>'}
+function togglePin(i){PINS.has(i)?PINS.delete(i):PINS.add(i);savePins();renderPins();if(curS===i&&$('p-station').classList.contains('on'))showStation(i);draw()}
+$('pins').addEventListener('click',e=>{const g=e.target.closest('[data-go]'),u=e.target.closest('[data-un]');if(u)togglePin(+u.dataset.un);else if(g){pickStation(+g.dataset.go)}});
+$('pinmode').onclick=()=>{pinMode=!pinMode;$('pinmode').setAttribute('aria-pressed',pinMode);$('legend').textContent=pinMode?'Pin mode: tap stations to pin or unpin':'Drag to pan · scroll or pinch to zoom · tap a station'};
+
+// ---------- autocomplete ----------
+function ac(input,find,label,pick){const box=input.parentElement.querySelector('.sug');let items=[],a=-1;
+  const show=()=>{if(!ready)return;items=find(input.value.trim());a=-1;box.innerHTML=items.map((it,i)=>`<button type="button" data-i="${i}">${label(it)}</button>`).join('');box.style.display=items.length?'block':'none'};
+  const hide=()=>setTimeout(()=>box.style.display='none',150);
+  input.addEventListener('input',show);input.addEventListener('focus',()=>{if(input.value)show()});input.addEventListener('blur',hide);
+  input.addEventListener('keydown',e=>{const bs=box.querySelectorAll('button');if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();a=(a+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length;bs.forEach((b,i)=>b.classList.toggle('a',i===a))}
+    else if(e.key==='Enter'){e.preventDefault();if(!items.length)show();const it=items[Math.max(0,a)];if(it){box.style.display='none';pick(it)}}else if(e.key==='Escape')box.style.display='none'});
+  box.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b){e.preventDefault();box.style.display='none';pick(items[+b.dataset.i])}})}
+const nOf=s=>SI.off[s.i+1]-SI.off[s.i];
+function findSt(q){if(!q)return[];const u=q.toUpperCase(),l=q.toLowerCase();const out=[];if(CODE[u]!=null)out.push(S[CODE[u]]);
+  const sw=[],inc=[];for(const s of S){if(s.c===u)continue;const n=s.n.toLowerCase();if(n.startsWith(l)||s.c.startsWith(u))sw.push(s);else if(n.includes(l))inc.push(s)}
+  sw.sort((a,b)=>nOf(b)-nOf(a));inc.sort((a,b)=>nOf(b)-nOf(a));return out.concat(sw,inc).slice(0,12)}
+const stLab=s=>`<span>${esc(s.n)} <small>${esc(s.c)}</small></span><small>${nOf(s)} trains</small>`;
+function findTr(q){if(!q)return[];const l=q.toLowerCase(),d=q.replace(/\D/g,'');const a=[],b=[];for(const t of T){if(d&&t.n.includes(d)&&/^\d/.test(q))(t.n.startsWith(d)||t.n.replace(/^0+/,'').startsWith(d)?a:b).push(t);else if(!/^\d+$/.test(q)&&t.nm.toLowerCase().includes(l))b.push(t);if(a.length>40)break}return a.concat(b).slice(0,12)}
+const trEnds=t=>`${S[t.f[0]].n} → ${S[t.f[(t.k-1)*4]].n}`;
+const trLab=t=>`<span><b>${esc(t.n)}</b> ${esc(t.nm)}</span><small>${esc(trEnds(t))}</small>`;
+
+// ---------- tabs ----------
+const tabs=['train','station','journey'];
+function tab(n){for(const k of tabs){$('t-'+k).setAttribute('aria-selected',k===n);$('p-'+k).classList.toggle('on',k===n)}try{localStorage.setItem('rail-tab',n)}catch(e){}}
+for(const k of tabs)$('t-'+k).onclick=()=>{tab(k);refresh(k)};
+const card=(t,body)=>`<button class="tr" data-t="${t.i}"><div class="t"><span class="n">${esc(t.n)}</span><span class="nm">${esc(t.nm)}</span></div>${body}</button>`;
+
+// ---------- Train ----------
+let curT=null;
+function showTrain(t){curT=t;const k=t.k,last=(k-1);$('trainIn').value=`${t.n} ${t.nm}`;
+  const total=t.abs[last*2]-t.abs[1],km=t.f[last*4+3];
+  $('trainOut').innerHTML=`<div class="tr" style="cursor:default"><div class="t"><span class="n">${esc(t.n)}</span><span class="nm">${esc(t.nm)}</span></div>
+   <div class="sub">${esc(trEnds(t))}</div>
+   <div class="tm"><span>Dep <b>${fm(t.f[2])}</b></span><span>Arr <b>${fm(t.f[last*4+1])}</b>${t.abs[last*2]>=1440?` <span class="chip">day ${Math.floor(t.abs[last*2]/1440)+1}</span>`:''}</span></div>
+   <div class="sub">${k} stops · ${km} km · ${dur(total)}${total>0?` · avg ${Math.round(km/(total/60))} km/h`:''}</div></div>
+   <ol class="stops" style="margin-top:12px">${[...Array(k)].map((_,j)=>{const s=S[t.f[j*4]],a=t.f[j*4+1],d=t.f[j*4+2],day=Math.floor(Math.max(t.abs[j*2],t.abs[j*2+1])/1440)+1;
+     return`<li data-s="${s.i}"><span>${esc(s.n)} <span class="c">${esc(s.c)}${s.x==null?' · not on map':''}</span></span><span class="tt">${j===0?'dep '+fm(d):j===k-1?'arr '+fm(a):fm(a)+' – '+fm(d)}</span><span class="c">Day ${day}</span><span class="k">${t.f[j*4+3]} km</span></li>`}).join('')}</ol>
+   <p class="sum" style="margin-top:8px">Tap a stop to see every train at that station.</p>`;
+  HL={trains:[{t}],marks:[],single:true};fitStations([...Array(k)].map((_,j)=>S[t.f[j*4]]));draw()}
+ac($('trainIn'),findTr,trLab,t=>{showTrain(t)});
+$('trainOut').addEventListener('click',e=>{const li=e.target.closest('li[data-s]');if(li)pickStation(+li.dataset.s)});
+
+// ---------- Station ----------
+let curS=null,stShow=400,stFilter='all',stQ='';
+function stationTrains(si){const o=[];for(let p=SI.off[si];p<SI.off[si+1];p++){const t=T[SI.tr[p]],j=SI.pos[p];o.push({t,j,a:t.f[j*4+1],d:t.f[j*4+2]})}return o}
+function showStation(si){curS=si;const s=S[si];$('stIn').value=`${s.n} (${s.c})`;
+  let L=stationTrains(si);const nAll=L.length;
+  const nStart=L.filter(x=>x.j===0).length,nEnd=L.filter(x=>x.j===x.t.k-1).length;
+  const nTot=L.length;
+  if(stQ){const q=stQ.toLowerCase(),u=stQ.toUpperCase();L=L.filter(x=>{const t=x.t;if(/^\d+$/.test(stQ)?t.n.includes(stQ):(' '+t.nm.toLowerCase()).includes(' '+q))return true;for(let j=0;j<t.k;j++){const o=S[t.f[j*4]];if(o.i!==si&&(o.c===u||(' '+o.n.toLowerCase()).includes(' '+q)))return true}return false})}
+  if(stFilter==='start')L=L.filter(x=>x.j===0);else if(stFilter==='end')L=L.filter(x=>x.j===x.t.k-1);else if(stFilter==='pass')L=L.filter(x=>x.j>0&&x.j<x.t.k-1);
+  L.sort((p,q)=>((p.d>=0?p.d:p.a)-(q.d>=0?q.d:q.a)));
+  $('stOut').innerHTML=`<p class="sum"><b>${nAll}</b> trains call at <b>${esc(s.n)}</b> (${esc(s.c)})${s.st?`, ${esc(s.st)}`:''}. ${nStart} start here and ${nEnd} end here.${s.x==null?' This station has no map position.':''}</p>
+   <button class="btn pinb" id="stpin" style="margin-top:8px;align-self:start"><svg width="14" height="16" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 21C8 16 2 13 2 8a8 8 0 0 1 16 0c0 5-6 8-8 13z" fill="#d4007a"/></svg>${PINS.has(si)?'Unpin station':'Pin station'}</button>
+   <div class="ac" style="margin:10px 0 8px"><label for="stq">Trains that also call at</label><input class="in" id="stq" placeholder="e.g. Puri, PURI or a train name" autocomplete="off" value="${esc(stQ)}"></div>
+   <div class="ctl"><label for="stf" style="margin:0">Show</label><select id="stf"><option value="all">All trains</option><option value="start">Starting here</option><option value="end">Ending here</option><option value="pass">Stopping on the way</option></select><span class="sum">${L.length===nTot?'':`<b>${L.length}</b> of ${nTot} · `}sorted by time here</span></div>
+   <div class="list" style="margin-top:8px">${L.length?L.slice(0,stShow).map(x=>{const t=x.t,j=x.j;const pos=j===0?'Starts here':j===t.k-1?'Ends here':`From ${esc(S[t.f[0]].n)} · to ${esc(S[t.f[(t.k-1)*4]].n)}`;
+     return card(t,`<div class="tm">${x.a>=0?`<span>Arr <b>${fm(x.a)}</b></span>`:''}${x.d>=0?`<span>Dep <b>${fm(x.d)}</b></span>`:''}<span class="chip">day ${Math.floor(Math.max(t.abs[j*2],t.abs[j*2+1])/1440)+1}</span></div><div class="sub">${pos}</div>`)}).join('')+(L.length>stShow?`<button class="btn more" id="stmore">Show ${L.length-stShow} more</button>`:''):'<p class="empty">No trains.</p>'}</div>`;
+  $('stf').value=stFilter;
+  const drawn=L.slice(0,400).map(x=>({t:x.t}));HL={trains:drawn,marks:[[si,'hi']],single:false,many:drawn.length>40};
+  if(s.x!=null){const pts=[s];for(const h of drawn)for(let j=0;j<h.t.k;j++)pts.push(S[h.t.f[j*4]]);fitStations(pts)}draw()}
+function pickStation(si){tab('station');stShow=400;stFilter='all';stQ='';showStation(si)}
+ac($('stIn'),findSt,stLab,s=>pickStation(s.i));
+$('stOut').addEventListener('change',e=>{if(e.target.id==='stf'){stFilter=e.target.value;showStation(curS)}});
+let stT=0;$('stOut').addEventListener('input',e=>{if(e.target.id==='stq'){clearTimeout(stT);stT=setTimeout(()=>{stQ=e.target.value.trim();showStation(curS);const q=$('stq');q.focus();q.setSelectionRange(q.value.length,q.value.length)},250)}});
+$('stOut').addEventListener('click',e=>{if(e.target.closest('#stpin')){togglePin(curS);return}if(e.target.id==='stmore'){stShow+=400;showStation(curS);return}const b=e.target.closest('.tr');if(b){tab('train');showTrain(T[+b.dataset.t])}});
+
+// ---------- Journey ----------
+let jA=null,jB=null,jShow=100;
+function near(si,r){const s=S[si],m=new Map([[si,0]]);if(!r||s.x==null)return m;for(const o of S){if(o.x==null||o.i===si)continue;if(Math.abs(o.lat-s.lat)>r/100||Math.abs(o.lon-s.lon)>r/90)continue;const d=hk(s,o);if(d<=r)m.set(o.i,d)}return m}
+function journey(){const out=$('jOut');
+  if(jA==null||jB==null){out.innerHTML='<p class="empty">Pick a start and an end station to find trains between them.</p>';HL={trains:[],marks:[jA,jB].filter(x=>x!=null).map((x,i)=>[x,i?'line':'ok'])};draw();return}
+  if(jA===jB){out.innerHTML='<p class="empty">Start and end are the same station.</p>';return}
+  const r=+$('rad').value,NA=near(jA,r),NB=near(jB,r),best=new Map();
+  for(const[si,da]of NA)for(let p=SI.off[si];p<SI.off[si+1];p++){const t=T[SI.tr[p]],i=SI.pos[p];if(i===t.k-1)continue;
+    for(let j=i+1;j<t.k;j++){const db=NB.get(t.f[j*4]);if(db===undefined)continue;const sc=da+db,cur=best.get(t.i);
+      if(!cur||sc<cur.sc||(sc===cur.sc&&j-i<cur.j-cur.i))best.set(t.i,{t,i,j,da,db,sc})}}
+  const res=[...best.values()];for(const x of res){x.dep=x.t.f[x.i*4+2];x.dur=x.t.abs[x.j*2]-x.t.abs[x.i*2+1];x.km=x.t.f[x.j*4+3]-x.t.f[x.i*4+3]}
+  const so=$('jsort').value;res.sort(so==='dur'?(p,q)=>p.dur-q.dur:so==='near'?(p,q)=>p.sc-q.sc||p.dep-q.dep:(p,q)=>p.dep-q.dep);
+  const direct=res.filter(x=>x.sc===0).length,A=S[jA],B=S[jB];
+  const tag=(si,d)=>si===jA||si===jB?'':` <span class="chip">${Math.round(d)} km away</span>`;
+  out.innerHTML=`<p class="sum"><b>${res.length}</b> trains found${r?`, <b>${direct}</b> direct between the exact stations`:''}. ${A.x!=null&&B.x!=null?`${esc(A.n)} → ${esc(B.n)} is ~${Math.round(hk(A,B))} km straight-line.`:''}</p>
+  <div class="list" style="margin-top:8px">${res.length?res.slice(0,jShow).map(x=>{const t=x.t,f=S[t.f[x.i*4]],g=S[t.f[x.j*4]];
+    return card(t,`<div class="tm"><span><b>${fm(x.dep)}</b> ${esc(f.n)}${tag(f.i,x.da)}</span><span>→ <b>${fm(t.f[x.j*4+1])}</b> ${esc(g.n)}${tag(g.i,x.db)}</span></div>
+     <div class="sub">${dur(x.dur)} · ${x.km} km · ${x.j-x.i-1} stops between · full run ${esc(trEnds(t))}</div>`)}).join('')+(res.length>jShow?`<button class="btn more" id="jmore">Show more (${res.length-jShow} left)</button>`:''):`<p class="empty">No trains found. Try a wider radius or bigger stations nearby.</p>`}</div>`;
+  const drawn=res.slice(0,15).map(x=>({t:x.t,i:x.i,j:x.j}));HL={trains:drawn,marks:[[jA,'ok'],[jB,'line']],single:false,part:true};
+  const pts=[A,B];for(const h of drawn)for(let j=h.i;j<=h.j;j++)pts.push(S[h.t.f[j*4]]);fitStations(pts);draw()}
+ac($('fromIn'),findSt,stLab,s=>{jA=s.i;$('fromIn').value=`${s.n} (${s.c})`;jShow=100;journey()});
+ac($('toIn'),findSt,stLab,s=>{jB=s.i;$('toIn').value=`${s.n} (${s.c})`;jShow=100;journey()});
+$('rad').onchange=journey;$('jsort').onchange=journey;
+$('swap').onclick=()=>{[jA,jB]=[jB,jA];[$('fromIn').value,$('toIn').value]=[$('toIn').value,$('fromIn').value];journey()};
+$('jOut').addEventListener('click',e=>{if(e.target.id==='jmore'){jShow+=100;journey();return}const b=e.target.closest('.tr');if(b){tab('train');showTrain(T[+b.dataset.t])}});
+
+function refresh(k){if(k==='train'){if(curT)showTrain(curT);else{HL={trains:[],marks:[]};draw()}}else if(k==='station'){if(curS!=null)showStation(curS);else{HL={trains:[],marks:[]};draw()}}else journey()}
+
+$('odbl').addEventListener('click',e=>{e.preventDefault();const d=$('sources');d.open=true;d.scrollIntoView({behavior:'smooth'})});
+
+// ---------- start ----------
+function start(){
+  loadPins();renderPins();
+  const a=CODE.BCT,b=CODE.NDLS;if(a!=null&&b!=null){jA=a;jB=b;$('fromIn').value=`${S[a].n} (BCT)`;$('toIn').value=`${S[b].n} (NDLS)`}
+  let t0='train';try{t0=localStorage.getItem('rail-tab')||'train'}catch(e){}
+  const raj=T.find(t=>t.n==='12951');if(raj)showTrain(raj);
+  if(t0!=='train'){tab(t0);if(t0==='station')pickStation(CODE.BPL??0);else journey()}
+}
+size();home();
+load().catch(err=>{$('loadtxt').textContent='Could not load the timetable files. Reload the page to try again.';console.error(err)});
+}
+</script>
+</body>
+</html>

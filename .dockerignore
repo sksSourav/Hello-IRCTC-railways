@@ -1,0 +1,9 @@
+.git
+.github
+.venv
+venv
+__pycache__
+data/railways.db
+tests
+deploy
+data/osm_cache

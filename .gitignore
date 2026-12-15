@@ -1,0 +1,13 @@
+# generated database (rebuild with: python scripts/build_db.py)
+data/railways.db
+data/*.db-journal
+
+# Overpass download cache (the combined result is data/raw/osm_rail.json.gz)
+data/osm_cache/
+
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.DS_Store
