@@ -27,7 +27,7 @@ class ApiTest(unittest.TestCase):
     def test_page(self):
         r = self.c.get("/")
         self.assertEqual(r.status_code, 200)
-        self.assertIn(b"India rail routes", r.data)
+        self.assertIn(b"Hello-IRCTC-railways", r.data)
 
     def test_bundles(self):
         for name in ("stations", "trains", "states"):

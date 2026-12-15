@@ -1,4 +1,4 @@
-# India rail routes
+# Hello-IRCTC-railways
 
 Interactive map of the Indian Railways network: 11,112 trains and 8,148 stations on a map of India with state borders.
 
@@ -122,9 +122,9 @@ Create an empty repository on GitHub (no README or licence), then:
 ```bash
 git init
 git add .
-git commit -m "India rail routes: map, API and database"
+git commit -m "Hello-IRCTC-railways: map, API and database"
 git branch -M main
-git remote add origin https://github.com/<your-user>/india-rail-routes.git
+git remote add origin https://github.com/sksSourav/Hello-IRCTC-railways.git
 git push -u origin main
 ```
 
@@ -135,8 +135,8 @@ The CI workflow builds the database, runs the tests and builds the Docker image 
 ### Option A: Docker (recommended)
 
 ```bash
-git clone https://github.com/<your-user>/india-rail-routes.git
-cd india-rail-routes
+git clone https://github.com/sksSourav/Hello-IRCTC-railways.git
+cd Hello-IRCTC-railways
 docker compose up -d --build        # builds the database inside the image
 curl http://localhost:8000/api/health
 ```
@@ -146,13 +146,13 @@ To update after a new push: `git pull && docker compose up -d --build`.
 ### Option B: without Docker
 
 ```bash
-sudo git clone https://github.com/<your-user>/india-rail-routes.git /opt/india-rail-routes
-cd /opt/india-rail-routes
+sudo git clone https://github.com/sksSourav/Hello-IRCTC-railways.git /opt/hello-irctc-railways
+cd /opt/hello-irctc-railways
 sudo python3 -m venv .venv && sudo .venv/bin/pip install -r requirements.txt
 sudo .venv/bin/python scripts/build_db.py
-sudo chown -R www-data /opt/india-rail-routes
-sudo cp deploy/india-rail-routes.service /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now india-rail-routes
+sudo chown -R www-data /opt/hello-irctc-railways
+sudo cp deploy/hello-irctc-railways.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now hello-irctc-railways
 ```
 
 ### Option C: hosted platforms (Render, Fly.io, Railway, Cloud Run)

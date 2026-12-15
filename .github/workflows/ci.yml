@@ -22,9 +22,9 @@ jobs:
     needs: test
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t india-rail-routes .
+      - run: docker build -t hello-irctc-railways .
       - name: Smoke test container
         run: |
-          docker run -d --name web -p 8000:8000 india-rail-routes
+          docker run -d --name web -p 8000:8000 hello-irctc-railways
           for i in $(seq 20); do curl -fs http://localhost:8000/api/health && exit 0; sleep 2; done
           docker logs web; exit 1

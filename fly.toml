@@ -1,5 +1,5 @@
 # Fly.io: `fly launch --copy-config --no-deploy` then `fly deploy`
-app = "india-rail-routes"
+app = "hello-irctc-railways"
 primary_region = "bom"
 
 [build]

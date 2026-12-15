@@ -1,4 +1,4 @@
-"""India rail routes: web server and JSON API on top of the SQLite database.
+"""Hello-IRCTC-railways: web server and JSON API on top of the SQLite database.
 
 Run locally:   python -m app.server            (http://localhost:8000)
 Production:    gunicorn -w 2 -b 0.0.0.0:8000 app.server:app

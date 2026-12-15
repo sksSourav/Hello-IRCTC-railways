@@ -79,7 +79,7 @@ def fetch_tile(url, t, depth=0):
     for attempt in range(5):
         try:
             req = urllib.request.Request(url, data=urllib.parse.urlencode({"data": q}).encode(),
-                                         headers={"User-Agent": "india-rail-routes/1.0 (railway map project)"})
+                                         headers={"User-Agent": "Hello-IRCTC-railways/1.0 (railway map project)"})
             with urllib.request.urlopen(req, timeout=400) as r:
                 data = json.load(r)
             if "remark" in data and "runtime error" in data["remark"]:
