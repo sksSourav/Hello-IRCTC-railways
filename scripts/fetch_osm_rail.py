@@ -33,6 +33,7 @@ from rail_graph import cost_factor, keep_way, read_ways, simplify  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "raw", "osm_rail.json.gz")
 CACHE = os.path.join(ROOT, "data", "osm_cache")
+MAX_AGE = None  # seconds; cached tiles older than this are downloaded again (set by --cache-max-age-days)
 INDIA = (6.5, 68.0, 37.5, 97.5)  # south, west, north, east
 QUERY = '[out:json][timeout:300];way["railway"="rail"]({s},{w},{n},{e});out geom qt;'
 
@@ -72,7 +73,7 @@ def tiles(step):
 def fetch_tile(url, t, depth=0):
     os.makedirs(CACHE, exist_ok=True)
     path = os.path.join(CACHE, "tile_%.2f_%.2f_%.2f_%.2f.json.gz" % t)
-    if os.path.exists(path):
+    if os.path.exists(path) and (MAX_AGE is None or time.time() - os.path.getmtime(path) < MAX_AGE):
         with gzip.open(path, "rt") as f:
             return json.load(f)["elements"]
     q = QUERY.format(s=t[0], w=t[1], n=t[2], e=t[3])
@@ -84,8 +85,9 @@ def fetch_tile(url, t, depth=0):
                 data = json.load(r)
             if "remark" in data and "runtime error" in data["remark"]:
                 raise RuntimeError(data["remark"])
-            with gzip.open(path, "wt") as f:
+            with gzip.open(path + ".tmp", "wt") as f:
                 json.dump(data, f)
+            os.replace(path + ".tmp", path)  # a killed download never leaves a half-written tile
             return data["elements"]
         except urllib.error.HTTPError as e:
             if e.code in (429, 502, 503, 504):
@@ -94,7 +96,7 @@ def fetch_tile(url, t, depth=0):
                 time.sleep(wait)
                 continue
             raise
-        except (RuntimeError, TimeoutError, urllib.error.URLError) as e:
+        except (RuntimeError, TimeoutError, ValueError, urllib.error.URLError) as e:
             if depth < 2:  # too big or too slow: split into four smaller tiles
                 print(f"    {e}; splitting tile", flush=True)
                 ms, mw = (t[0] + t[2]) / 2, (t[1] + t[3]) / 2
@@ -138,13 +140,14 @@ def write_compact(ways, source):
             w["f"] = f
         out.append(w)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with gzip.open(OUT, "wt", encoding="utf-8") as fh:
+    with gzip.open(OUT + ".tmp", "wt", encoding="utf-8") as fh:
         json.dump({"format": "india-rail-routes/osm-rail-1",
                    "attribution": "(c) OpenStreetMap contributors, ODbL 1.0",
                    "license": "ODbL-1.0", "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
                    "notice": "Contains information from OpenStreetMap (https://www.openstreetmap.org/copyright), "
                              "which is made available here under the Open Database License (ODbL).",
                    "source": source, "fetched": time.strftime("%Y-%m-%d"), "ways": out}, fh, separators=(",", ":"))
+    os.replace(OUT + ".tmp", OUT)  # the previous track file stays in place until the new one is complete
     print(f"wrote {OUT}: {len(out)} ways, {os.path.getsize(OUT) / 1e6:.1f} MB")
 
 
@@ -153,7 +156,11 @@ def main():
     ap.add_argument("--from-file", nargs="+", help="Overpass JSON or GeoJSON file(s) instead of downloading")
     ap.add_argument("--overpass", default="https://overpass-api.de/api/interpreter")
     ap.add_argument("--tile", type=float, default=2.0, help="tile size in degrees (default 2)")
+    ap.add_argument("--cache-max-age-days", type=float, help="download cached tiles again when older than this (default: reuse any cached tile)")
     a = ap.parse_args()
+    global MAX_AGE
+    if a.cache_max_age_days is not None:
+        MAX_AGE = a.cache_max_age_days * 86400
 
     if a.from_file:
         ways = [w for p in a.from_file for w in read_ways(p)]

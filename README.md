@@ -115,6 +115,19 @@ OpenStreetMap data is © OpenStreetMap contributors and licensed under the [Open
 
 Keep these in place if you change the site. If you change the matching and publish the result, offer the changed track data under the ODbL as well.
 
+## Automatic refresh of track data and database
+
+The web server refreshes itself. Every `RAIL_REFRESH_DAYS` days (default 30) a background thread downloads the OpenStreetMap tracks tile by tile, builds a **new** database next to the live one (`data/railways.db.new`), checks it, and swaps it in atomically. The live database is never modified before the new one is complete, and the previous one is kept as `data/railways.db.prev`. If a download or build fails, or the new database looks incomplete (too few trains or stops), nothing changes and the refresh is retried after `RAIL_REFRESH_RETRY_HOURS` (default 6). Running pages pick up the new data without a restart.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `RAIL_REFRESH_DAYS` | `30` | days between refreshes, `0` turns it off |
+| `RAIL_REFRESH_RETRY_HOURS` | `6` | wait after a failed attempt |
+| `RAIL_OVERPASS` | overpass-api.de, overpass.openstreetmap.fr | comma-separated Overpass servers, tried in order |
+| `RAIL_REFRESH_START_DELAY` | `60` | seconds after start before the first check |
+
+`GET /api/refresh` shows the last success, the last error and the next due time; the log of the last run is `data/refresh.log`. A refresh takes 20 to 60 minutes and runs in the background while the site stays up. With several gunicorn workers only one runs it (file lock). Containers lose `data/` when they are replaced, so on hosts with an ephemeral disk mount a persistent volume at `/srv/data` seeded with the built database, or rebuild the image regularly instead.
+
 ## Push to GitHub
 
 Create an empty repository on GitHub (no README or licence), then:

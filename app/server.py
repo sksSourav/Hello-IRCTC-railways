@@ -10,8 +10,10 @@ import math
 import mimetypes
 import os
 import sqlite3
+import sys
 from functools import lru_cache
 
+from app import refresh
 from flask import Flask, Response, abort, g, jsonify, request, send_from_directory
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -93,8 +95,8 @@ def _bundle(payload):
     return raw, gzip.compress(raw, 6), hashlib.sha1(raw).hexdigest()[:16]
 
 
-@lru_cache(maxsize=None)
-def bundle(name):
+@lru_cache(maxsize=16)
+def _bundle_cached(name, version):
     con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
     try:
         if name == "stations":
@@ -119,6 +121,15 @@ def bundle(name):
     finally:
         con.close()
     raise KeyError(name)
+
+
+def bundle(name):
+    """Cached per database file version, so a refreshed database is picked up without a restart."""
+    try:
+        version = os.stat(DB_PATH).st_mtime_ns
+    except OSError:
+        abort(503, "Database not built. Run: python scripts/build_db.py")
+    return _bundle_cached(name, version)
 
 
 def osm_headers(resp):
@@ -173,6 +184,12 @@ def health():
 
 def has_osm():
     return db().execute("SELECT 1 FROM segments WHERE shape IS NOT NULL LIMIT 1").fetchone() is not None
+
+
+@app.get("/api/refresh")
+def refresh_status():
+    """When the track data and database were last refreshed and when the next refresh is due."""
+    return jsonify(refresh.status())
 
 
 @app.get("/api/licences")
@@ -356,6 +373,9 @@ def index():
 def static_files(path):
     return send_from_directory(STATIC, path)
 
+
+if "unittest" not in sys.modules:  # the periodic refresh is not started inside the test run
+    refresh.start(DB_PATH)
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8000)), debug=False)

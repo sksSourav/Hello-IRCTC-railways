@@ -101,6 +101,11 @@ class ApiTest(unittest.TestCase):
             self.assertEqual(r.status_code, 400, url)
             self.assertIn("error", r.json)
 
+    def test_refresh_status(self):
+        r = self.c.get("/api/refresh")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("next_due", r.json)
+
     def test_security_headers(self):
         r = self.c.get("/api/health")
         self.assertEqual(r.headers["X-Content-Type-Options"], "nosniff")

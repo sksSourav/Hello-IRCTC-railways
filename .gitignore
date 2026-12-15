@@ -11,3 +11,9 @@ __pycache__/
 venv/
 .env
 .DS_Store
+data/*.db.new
+data/*.db.prev
+data/refresh_state.json
+data/refresh.lock
+data/refresh.log
+*.tmp
