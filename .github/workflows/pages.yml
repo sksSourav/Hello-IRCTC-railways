@@ -1,0 +1,71 @@
+name: Deploy website to GitHub Pages
+
+# Builds the database and the static site (dist/) and publishes it.
+# Runs on every push to main, by hand, and monthly. The monthly/manual run also re-downloads the
+# OpenStreetMap tracks (about an hour) so the published routes follow the real tracks.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      refresh_tracks:
+        description: "Re-download OpenStreetMap tracks first (about an hour)"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "0 3 1 * *"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+
+      - name: Restore OSM tile cache
+        if: github.event_name == 'schedule' || inputs.refresh_tracks
+        uses: actions/cache@v4
+        with:
+          path: data/osm_cache
+          key: osm-tiles-${{ github.run_id }}
+          restore-keys: osm-tiles-
+
+      - name: Refresh OpenStreetMap tracks
+        if: github.event_name == 'schedule' || inputs.refresh_tracks
+        # tries each public Overpass server in turn; if all fail, the committed track file (if any) is used
+        run: |
+          for url in https://overpass-api.de/api/interpreter https://overpass.openstreetmap.fr/api/interpreter; do
+            python scripts/fetch_osm_rail.py --overpass "$url" --cache-max-age-days 25 && exit 0
+          done
+          echo "::warning::Could not refresh OSM tracks, using the existing track file"
+
+      - run: python scripts/build_db.py
+      - run: python -m unittest discover -s tests
+      - run: python scripts/build_static.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

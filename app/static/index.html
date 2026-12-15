@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hello-IRCTC-railways</title>
+<script>/*RAIL_CONFIG*/</script>
 <style>
 @font-face{font-family:Figtree;src:url(fonts/Figtree-Variable.woff2) format("woff2");font-weight:300 900;font-display:swap}
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#11151c,#e8ebf0);--mut:light-dark(#5b6472,#9aa3b2);--land:light-dark(#f3f1ec,#1a2029);--land2:light-dark(#ebe8e1,#202733);--edge:light-dark(#b9b2a3,#465061);--line:light-dark(#e6261f,#ff5a4f);--hi:light-dark(#0a5cff,#5b93ff);--ok:light-dark(#00a05a,#2ccf86);--card:light-dark(#f6f7f9,#161b23);--bd:light-dark(#e2e5ea,#2a313c);--sea:light-dark(#eef4f8,#0b1420)}
@@ -162,11 +163,11 @@ const fm=m=>m<0?'—':String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%6
 const dur=m=>`${Math.floor(m/60)}h ${String(m%60).padStart(2,'0')}m`;
 
 // ---------- loading ----------
-async function get(url,total,onp,ont){const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);const u=+r.headers.get('X-Uncompressed-Length');if(u&&ont)ont(u);const rd=r.body.getReader();const parts=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;onp(n)}const b=new Uint8Array(n);let o=0;for(const p of parts){b.set(p,o);o+=p.length}return JSON.parse(new TextDecoder().decode(b))}
+async function get(url,total,onp,ont,name){if(window.RAIL_INLINE&&window.RAIL_INLINE[name]){onp(1);return window.RAIL_INLINE[name]}const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);const u=+r.headers.get('X-Uncompressed-Length');if(u&&ont)ont(u);const rd=r.body.getReader();const parts=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;onp(n)}const b=new Uint8Array(n);let o=0;for(const p of parts){b.set(p,o);o+=p.length}return JSON.parse(new TextDecoder().decode(b))}
 async function load(){
   const sizes=[70000,400000,3400000,500000],got=[0,0,0,0];
   const upd=()=>{const g=got.reduce((a,b)=>a+b),tot=sizes.reduce((a,b)=>a+b);$('loadbar').style.width=Math.min(100,g/tot*100)+'%';$('loadtxt').textContent=`Loading timetable… ${(g/1048576).toFixed(1)} of ${(tot/1048576).toFixed(1)} MB`};
-  const [g,s,t,sh]=await Promise.all(['states','stations','trains','shapes'].map((u,i)=>get(`api/bundle/${u}.json`,sizes[i],n=>{got[i]=n;upd()},n=>{sizes[i]=n;upd()})));
+  const [g,s,t,sh]=await Promise.all(['states','stations','trains','shapes'].map((u,i)=>get(`${window.RAIL_DATA||'api/bundle/'}${u}.json`,sizes[i],n=>{got[i]=n;upd()},n=>{sizes[i]=n;upd()},u)));
   G=g.map(st=>({n:st.n,r:st.r.map(r=>{const a=new Float32Array(r.length);for(let i=0;i<r.length;i+=2){a[i]=PX(r[i]);a[i+1]=PY(r[i+1])}return a}),bb:null}));
   for(const st of G){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,area=0,cx=0,cy=0;for(const r of st.r){for(let i=0;i<r.length;i+=2){x0=Math.min(x0,r[i]);x1=Math.max(x1,r[i]);y0=Math.min(y0,r[i+1]);y1=Math.max(y1,r[i+1])}
     let a=0,sx=0,sy=0;for(let i=0;i<r.length-2;i+=2){const c=r[i]*r[i+3]-r[i+2]*r[i+1];a+=c;sx+=(r[i]+r[i+2])*c;sy+=(r[i+1]+r[i+3])*c}if(Math.abs(a)>Math.abs(area)){area=a;cx=sx/(3*a);cy=sy/(3*a)}}st.bb=[x0,y0,x1,y1];st.cx=cx;st.cy=cy;st.big=(x1-x0)*(y1-y0)}

@@ -115,6 +115,31 @@ OpenStreetMap data is © OpenStreetMap contributors and licensed under the [Open
 
 Keep these in place if you change the site. If you change the matching and publish the result, offer the changed track data under the ODbL as well.
 
+## Static website and single offline file (no server)
+
+The page does all its work in the browser after loading four data files, so the whole site can be built as plain files:
+
+```bash
+python scripts/build_db.py
+python scripts/build_static.py        # writes dist/
+```
+
+| Output | Use |
+|---|---|
+| `dist/index.html` + `dist/data/*.json` + `dist/fonts/` | upload to GitHub Pages, Netlify, Cloudflare Pages or any static host |
+| `dist/hello-irctc-railways.html` | **one self-contained file** (data and font inside, about 4 MB, more with track data). Works offline; copy it, email it, open it from disk |
+
+**Test it**
+```bash
+python -m http.server 8080 --directory dist      # then open http://localhost:8080
+```
+For the single file, open `dist/hello-irctc-railways.html` in a browser (double-click). To prove it works offline, switch off Wi-Fi first and reload: nothing is requested from the network.
+Check: the map and borders appear, search "12951" and see the route and stops, try the Station and Journey tabs, and switch Curved/Straight.
+
+**GitHub Pages.** Once, in the repository: Settings > Pages > Build and deployment > Source: **GitHub Actions**. After that `.github/workflows/pages.yml` builds and publishes on every push to `main`, and monthly it re-downloads the OpenStreetMap tracks first. The site is at `https://<your-user>.github.io/Hello-IRCTC-railways/`. Run it by hand from the Actions tab (Run workflow, tick "Re-download OpenStreetMap tracks") to refresh the tracks now. To have track-following routes on Pages without waiting for that, commit `data/raw/osm_rail.json.gz` after downloading it.
+
+The static site has no server, so the `/api/*` endpoints, the live database refresh and (later) live train data need the Flask server; the page itself does not use them.
+
 ## Automatic refresh of track data and database
 
 The web server refreshes itself. Every `RAIL_REFRESH_DAYS` days (default 30) a background thread downloads the OpenStreetMap tracks tile by tile, builds a **new** database next to the live one (`data/railways.db.new`), checks it, and swaps it in atomically. The live database is never modified before the new one is complete, and the previous one is kept as `data/railways.db.prev`. If a download or build fails, or the new database looks incomplete (too few trains or stops), nothing changes and the refresh is retried after `RAIL_REFRESH_RETRY_HOURS` (default 6). Running pages pick up the new data without a restart.

@@ -17,3 +17,4 @@ data/refresh_state.json
 data/refresh.lock
 data/refresh.log
 *.tmp
+dist/
