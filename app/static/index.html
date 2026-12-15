@@ -10,7 +10,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden;height:100dvh}
-h1{font-size:22px;line-height:1.15;font-weight:800;margin:0}
+h1{font-size:18px;line-height:1.15;font-weight:800;margin:0}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--hi);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -43,11 +43,13 @@ button,input,select{font:inherit;color:inherit}
 </section>
 
 <style>
-#panel{position:fixed;z-index:10;left:12px;top:12px;width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;display:flex;flex-direction:column;gap:12px;padding:14px;background:color-mix(in srgb,var(--bg) 96%,transparent);border:1px solid var(--bd);border-radius:16px;box-shadow:0 8px 30px #0003;backdrop-filter:blur(8px)}
-#panel.min>:not(.ph){display:none}
+#panel{position:fixed;z-index:10;left:10px;top:10px;width:min(330px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:hidden;display:flex;flex-direction:column;gap:8px;padding:10px 4px 10px 12px;font-size:14px;background:color-mix(in srgb,var(--bg) 96%,transparent);border:1px solid var(--bd);border-radius:16px;box-shadow:0 8px 30px #0003;backdrop-filter:blur(8px)}
+#panel.min #pbody{display:none}
 .ph{display:flex;align-items:start;justify-content:space-between;gap:10px}
-.ph p{margin:2px 0 0;color:var(--mut);font-size:13px;line-height:1.35}
-#pmin{flex:none;width:36px;height:36px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);cursor:pointer;font-size:18px;line-height:1}
+.ph p{margin:0;color:var(--mut);font-size:12px;line-height:1.3}
+#pmin{flex:none;width:30px;height:30px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);cursor:pointer;font-size:18px;line-height:1}
+#pbody{overflow:auto;display:flex;flex-direction:column;gap:10px;padding-right:8px;scrollbar-width:thin;min-height:0}
+.ph{padding-right:8px}
 @media(max-width:600px){#panel{max-height:52dvh}#legend{display:none}}
 .zoom button.txt{font-size:12px;line-height:1.1;font-weight:700}
 #pins{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;color:var(--mut)}
@@ -56,18 +58,18 @@ button,input,select{font:inherit;color:inherit}
 #pins .pc button+button{padding:0 12px 0 6px;color:var(--mut);font-size:18px}
 .pinb{display:inline-flex;align-items:center;gap:6px}
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--card);padding:5px;border-radius:12px}
-.tabs button{min-height:44px;border:0;border-radius:9px;background:none;font-weight:600;cursor:pointer;color:var(--mut)}
+.tabs button{min-height:34px;border:0;border-radius:9px;background:none;font-weight:600;cursor:pointer;color:var(--mut)}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0002}
-.pane{display:none;flex-direction:column;gap:12px}.pane.on{display:flex}
+.pane{display:none;flex-direction:column;gap:8px}.pane.on{display:flex}
 label{font-size:14px;font-weight:600;color:var(--mut);display:block;margin-bottom:4px}
-.in{width:100%;min-height:46px;font-size:16px;padding:8px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg)}
+.in{width:100%;min-height:38px;font-size:14px;padding:4px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg)}
 .ac{position:relative}
 .sug{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:5;background:var(--bg);border:1px solid var(--bd);border-radius:10px;box-shadow:0 6px 18px #0003;max-height:320px;overflow:auto;display:none}
 .sug button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;background:none;padding:10px 12px;min-height:44px;cursor:pointer}
 .sug button:hover,.sug button.a{background:var(--card)}
 .sug small{color:var(--mut);white-space:nowrap}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.btn{min-height:44px;border:1px solid var(--bd);background:var(--bg);border-radius:10px;cursor:pointer;font-weight:600;padding:0 14px}
+.btn{min-height:36px;border:1px solid var(--bd);background:var(--bg);border-radius:10px;cursor:pointer;font-weight:600;padding:0 14px}
 .sum{font-size:15px;color:var(--mut);margin:0}
 .sum b{color:var(--ink)}
 .list{display:flex;flex-direction:column;gap:8px;padding-right:2px}
@@ -97,9 +99,10 @@ label{font-size:14px;font-weight:600;color:var(--mut);display:block;margin-botto
 </style>
 <section id="panel">
   <div class="ph"><div><h1>Hello-IRCTC-railways</h1><p>11,112 trains · 8,148 stations</p></div><button id="pmin" aria-label="Collapse panel" aria-expanded="true">−</button></div>
+<div id="pbody">
   <div id="pins" aria-live="polite"></div>
   <div class="ctl"><label for="rstyle" style="margin:0">Route lines</label>
-    <select id="rstyle"><option value="curved">Curved (real track where available)</option><option value="straight">Straight lines</option></select></div>
+    <select id="rstyle"><option value="curved">Curved</option><option value="straight">Straight lines</option></select></div>
   <div class="tabs" role="tablist">
     <button role="tab" id="t-train" aria-selected="true">Train</button>
     <button role="tab" id="t-station" aria-selected="false">Station</button>
@@ -142,6 +145,7 @@ label{font-size:14px;font-weight:600;color:var(--mut);display:block;margin-botto
       <li><b>Font:</b> <a href="https://github.com/erikdkennedy/figtree">Figtree</a>, SIL Open Font License 1.1.</li>
     </ul>
   </details>
+</div>
 </section>
 </main>
 
@@ -267,8 +271,10 @@ function render(){
     const GS=64,grid=new Map(),SG=[];
     HL.trains.forEach((h,ti)=>{const t=h.t,a=HL.part?h.i:0,b=HL.part?h.j:t.k-1;
       for(let j=a;j<b;j++){const A=S[t.f[j*4]],B=S[t.f[j*4+4]];if(A.x==null||B.x==null)continue;const f=hop(A.i,B.i);
-       for(let q=0;q<f.length-2;q+=2){
-        const x1=sx(f[q]),y1=sy(f[q+1]),x2=sx(f[q+2]),y2=sy(f[q+3]);
+       // merge the short pieces of a curve into chords of at least ~170px so labels can sit along them
+       const ch=[];{let qs=0;for(let q=2;q<f.length;q+=2){if(q===f.length-2||Math.hypot(sx(f[q])-sx(f[qs]),sy(f[q+1])-sy(f[qs+1]))>=170){ch.push([qs,q]);qs=q}}}
+       for(const[qa,qb]of ch){
+        const x1=sx(f[qa]),y1=sy(f[qa+1]),x2=sx(f[qb]),y2=sy(f[qb+1]);
         if(Math.max(x1,x2)<-50||Math.min(x1,x2)>Wd+50||Math.max(y1,y2)<-50||Math.min(y1,y2)>Ht+50)continue;
         const id=SG.length;SG.push([x1,y1,x2,y2,ti]);
         const c0=Math.floor(Math.min(x1,x2)/GS),c1=Math.floor(Math.max(x1,x2)/GS),r0=Math.floor(Math.min(y1,y2)/GS),r1=Math.floor(Math.max(y1,y2)/GS);

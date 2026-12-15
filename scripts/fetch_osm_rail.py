@@ -88,7 +88,7 @@ def fetch_tile(url, t, depth=0):
                 json.dump(data, f)
             return data["elements"]
         except urllib.error.HTTPError as e:
-            if e.code in (429, 504):
+            if e.code in (429, 502, 503, 504):
                 wait = 30 * (attempt + 1)
                 print(f"    server busy ({e.code}), waiting {wait}s", flush=True)
                 time.sleep(wait)
