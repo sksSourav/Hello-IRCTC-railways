@@ -5,6 +5,7 @@ Interactive map of the Indian Railways network: 11,112 trains and 8,148 stations
 - **Train:** search a number or name to draw its route with every stop, arrival and departure time, day and distance.
 - **Station:** list every train calling at a station, filter by trains that also call at another station.
 - **Journey:** find trains between two stations, optionally including stations within 25–100 km.
+- **Live running status:** with your own free [RailRadar](https://railradar.in/docs/quickstart) API key (pasted in the panel, kept in the browser), each train gets a live position, delay, speed and next stops, and each station a live board for the next 4 hours. Only sent when you tap a Live button.
 - **Live weather:** animated surface wind, a temperature map and a humidity map from [Open-Meteo](https://open-meteo.com/) (buttons at the bottom right; tap the map for the values there). Current conditions on a 2° grid, refreshed every 30 minutes and cached in the browser.
 - Pin stations, train labels drawn along their lines when zoomed in, Balangir always shown.
 - Routes follow the real railway tracks from OpenStreetMap once you add the track file (see [Real track shapes](#real-track-shapes-from-openstreetmap)); otherwise they are straight lines between stops.
@@ -57,6 +58,7 @@ No JavaScript build tools, npm packages or CDNs. The page is one HTML file with 
 |---|---|---|
 | Overpass API (`https://overpass-api.de/api/interpreter` by default) | only when you run `scripts/fetch_osm_rail.py` | public and free with fair-use limits; the script waits between requests and backs off when the server is busy. Use `--overpass` for another instance. |
 | Open-Meteo forecast API (`https://api.open-meteo.com/v1/forecast`) | in visitors' browsers, only while a weather layer is on (Wind is on by default) | free, no key, CC BY 4.0, fair-use limit 10,000 calls a day; one refresh of the 306-point grid counts as 306 calls, so the page caches it for 30 minutes |
+| RailRadar API (`https://api.railradar.in/v1`) | in visitors' browsers, only when they tap a Live button and have saved their own key | free key: 500 requests a month, 30 a minute |
 | PyPI, Docker Hub, GitHub | installing, building and CI | |
 
 Apart from the live weather layers, the website calls no outside services: visitors' browsers load everything else from your server. With every weather layer off, nothing is requested from anywhere else.
