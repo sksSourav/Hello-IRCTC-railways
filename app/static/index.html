@@ -58,7 +58,7 @@ button,input,select{font:inherit;color:inherit}
 </section>
 
 <style>
-#panel{position:fixed;z-index:10;left:10px;top:10px;width:min(330px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:hidden;display:flex;flex-direction:column;gap:8px;padding:10px 4px 10px 12px;font-size:14px;background:color-mix(in srgb,var(--bg) 96%,transparent);border:1px solid var(--bd);border-radius:16px;box-shadow:0 8px 30px #0003;backdrop-filter:blur(8px)}
+#panel{position:fixed;z-index:10;left:10px;top:10px;width:min(330px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:hidden;display:flex;flex-direction:column;gap:8px;padding:10px 4px 10px 12px;font-size:14px;background:var(--bg);border:1px solid var(--bd);border-radius:16px;box-shadow:0 8px 30px #0003}
 #panel.min #pbody{display:none}
 .ph{display:flex;align-items:start;justify-content:space-between;gap:10px}
 .ph p{margin:0;color:var(--mut);font-size:12px;line-height:1.3}
@@ -576,14 +576,15 @@ function liveStHTML(s){const c=LIVE.st.get(s.c);return`<button class="btn lbtn" 
 function stIdx(code){const i=CODE[String(code||'').toUpperCase()];return i==null?null:i}
 async function liveTrain(t){const box=$('trLive');if(!box)return;box.querySelector('.lbtn').disabled=true;box.insertAdjacentHTML('beforeend','<p class="sum" data-tmp>Asking RailRadar…</p>');
   let html,pos=null;
-  try{const d=await rr(`/trains/${encodeURIComponent(t.n.replace(/^0+(?=\d{5})/,''))}/live`),cl=d.currentLocation||{},rt=d.route||[];
+  try{const d=await rr(`/trains/${encodeURIComponent(t.n.replace(/^0+(?=\d{5})/,''))}/live?includeCoordinates=true`),cl=d.currentLocation||{},rt=d.route||[];
     const here=cl.stationName||cl.stationCode||'',st=String(cl.status||d.status||'').replace(/-/g,' ');
     const dl=cl.delayMinutes??d.delayMinutes;
     // position: current station, or along the hop to the next stop when the train is between stations
-    const a=stIdx(cl.stationCode);if(a!=null&&S[a].x!=null){pos={x:S[a].x,y:S[a].y};const nx=rt.find(r=>r.sequence>(cl.sequence??-1));const b=nx&&stIdx(nx.stationCode),p=cl.segmentProgress;
+    const co=cl.coordinates;const a=stIdx(cl.stationCode);if(co&&co.lat!=null){pos={x:PX(co.lng),y:PY(co.lat)}}else if(a!=null&&S[a].x!=null){pos={x:S[a].x,y:S[a].y};const nx=rt.find(r=>r.sequence>(cl.sequence??-1));const b=nx&&stIdx(nx.stationCode),p=cl.segmentProgress;
       if(b!=null&&S[b].x!=null&&p>0&&p<1&&cl.status!=='at-station'){pos={x:S[a].x+(S[b].x-S[a].x)*p,y:S[a].y+(S[b].y-S[a].y)*p}}}
     if(pos)pos.label=`${t.n} · ${dl>0?'+'+dl+' min':'live'}`;
-    const rows=rt.filter(r=>r.isHalt!==false).filter(r=>r.sequence>=(cl.sequence??0)-1).slice(0,8).map(r=>`<tr><td>${esc(r.stationName||r.stationCode)}${r.platform?` <span class="chip">PF ${esc(r.platform)}</span>`:''}</td><td class="r">${tIST(r.actualDeparture||r.scheduledArrival||r.scheduledDeparture)}${r.delayDeparture>0?` <span class="late">+${r.delayDeparture}</span>`:''}</td></tr>`).join('');
+    const rows=rt.filter(r=>r.isHalt).map(r=>{const past=r.sequence<=(cl.sequence??0),act=r.actualArrival||r.actualDeparture,dly=r.actualDeparture?r.delayDeparture:r.delayArrival;
+      return`<tr${past?' style="color:var(--mut)"':''}><td>${esc(r.stationName||r.stationCode)}${r.platform?` <span class="chip">PF ${esc(r.platform)}</span>`:''}</td><td class="r">${act?(past?'':'exp ')+tIST(act):tIST(r.scheduledArrival||r.scheduledDeparture)}${dly>0?` <span class="late">+${dly}</span>`:dly<0?` <span class="ontime">${dly}</span>`:''}</td></tr>`}).join('');
     html=`<div class="lcard"><div class="big">${esc(st||'live')}${here?` · ${esc(here)}`:''}</div><div>${delayTxt(dl)}${cl.speedKmh?` · ${Math.round(cl.speedKmh)} km/h`:''}${d.nextHalt?` · next ${esc(d.nextHalt.stationName||d.nextHalt.stationCode)}`:''}</div>
       <div class="sub" style="color:var(--mut);font-size:13px">Updated ${esc(ago(d.lastUpdatedAt)||tIST(d.lastUpdatedAt))}${d.trackingMode?` · ${esc(d.trackingMode)}`:''} · RailRadar</div>${rows?`<table>${rows}</table>`:''}</div>`;
     LIVE.tr.set(t.n,{html,pos})}
