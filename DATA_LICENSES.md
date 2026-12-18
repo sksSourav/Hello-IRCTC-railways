@@ -49,6 +49,10 @@ If you change the matching (for example different thresholds) and publish the re
 - Source: https://github.com/udit-001/india-maps-data by udit-001
 - Licence: **none stated by the author.** Without a licence, reuse rights are unclear. Ask the author for permission or a licence before using this commercially, or replace the file with boundaries under a clear licence.
 
+## Live weather (Open-Meteo, CC BY 4.0)
+
+The Wind, Temp and Humidity map layers use current conditions from the [Open-Meteo](https://open-meteo.com/) forecast API, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The page fetches them in the visitor's browser only while a layer is on, and credits "Open-Meteo.com (CC BY 4.0)" next to the layer legend and in the page's Data sources list. Nothing is stored on the server. The free API is for non-commercial use; a commercial deployment needs an Open-Meteo API subscription.
+
 ## Figtree typeface (SIL OFL 1.1)
 
 - Files: `app/static/fonts/Figtree-Variable.woff2`, licence in `app/static/fonts/OFL.txt`
