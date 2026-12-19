@@ -51,7 +51,7 @@ button,input,select{font:inherit;color:inherit}
   <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset view" style="font-size:15px">⟲</button><button id="rmode" class="txt" aria-label="Toggle curved or straight route lines" title="Curved / straight lines">Curve</button><button id="pinmode" aria-label="Pin mode: tap stations to pin or unpin" aria-pressed="false" title="Pin stations"><svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 21C8 16 2 13 2 8a8 8 0 0 1 16 0c0 5-6 8-8 13z" fill="currentColor"/><circle cx="10" cy="8" r="3" fill="var(--bg)"/></svg></button></div>
   <div id="tip"></div>
   <div id="wxbar"><div id="wxinfo" aria-live="polite"></div>
-    <div id="wxbtns" role="group" aria-label="Live weather layers"><button id="wx-wind" aria-pressed="false" title="Animated surface wind (10 m)">Wind</button><button id="wx-temp" aria-pressed="false" title="Air temperature (2 m)">Temp</button><button id="wx-hum" aria-pressed="false" title="Relative humidity (2 m)">Humidity</button><button id="wx-re" aria-label="Refresh weather" title="Refresh weather">⟳</button></div></div>
+    <div id="wxbtns" role="group" aria-label="Live weather layers"><button id="wx-wind" aria-pressed="false" title="Animated surface wind (10 m)">Wind</button><button id="wx-temp" aria-pressed="false" title="Air temperature (2 m)">Temp</button><button id="wx-rain" aria-pressed="false" title="Rain now">Rain</button><button id="wx-re" aria-label="Refresh weather" title="Refresh weather">⟳</button></div></div>
   <div id="legend">Drag to pan · scroll or pinch to zoom · tap a station</div>
   <div id="attr">Tracks © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="#sources" id="odbl">ODbL</a></div>
   <div id="load"><div><span id="loadtxt">Loading timetable…</span><i><b id="loadbar"></b></i></div></div>
@@ -571,41 +571,35 @@ $('odbl').addEventListener('click',e=>{e.preventDefault();const d=$('sources');d
 const WG={la0:6,la1:38,lo0:66,lo1:100,st:2};WG.nr=(WG.la1-WG.la0)/WG.st+1;WG.nc=(WG.lo1-WG.lo0)/WG.st+1;
 const WXKEY='rail-wx',WXTTL=30*60e3,WXUP=8;
 const RAMP={temp:{u:'°C',name:'Temperature',s:[[-10,'#5e3c99'],[0,'#3b6fd8'],[10,'#2fb5d6'],[18,'#43c26b'],[24,'#e6d23a'],[30,'#f08c2a'],[36,'#e0412b'],[44,'#8f1027']]},
-  hum:{u:'%',name:'Humidity',s:[[0,'#a5651e'],[25,'#e1b85a'],[50,'#9ed36a'],[70,'#33b38c'],[85,'#2a86c8'],[100,'#2b3f9e']]}};
+  rain:{u:'mm/h',name:'Rain',s:[[0.1,'#9fd3ff'],[0.5,'#3d9bff'],[2,'#1f5fe0'],[5,'#5a2bd1'],[10,'#b0168c']]}};
 for(const r of Object.values(RAMP))r.rgb=r.s.map(([v,h])=>[v,parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]);
-const WX={wind:true,temp:true,hum:true,g:null,t:0,obs:'',busy:false,err:'',img:{},cont:null};
-try{const o=JSON.parse(localStorage.getItem('rail-wxon')||'null');if(o&&o.v===2){WX.wind=!!o.wind;WX.temp=!!o.temp;WX.hum=!!o.hum}}catch(e){}
+const WX={wind:true,temp:true,rain:true,g:null,t:0,obs:'',busy:false,err:'',img:{},cont:null};
+try{const o=JSON.parse(localStorage.getItem('rail-wxon')||'null');if(o&&o.v===3){WX.wind=!!o.wind;WX.temp=!!o.temp;WX.rain=!!o.rain}}catch(e){}
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-const wxOn=()=>WX.wind||WX.temp||WX.hum;
+const wxOn=()=>WX.wind||WX.temp||WX.rain;
 // temperature is the colour fill; humidity is the fill when shown alone, otherwise blue contour lines over the temperature
-const FILL=()=>WX.temp?'temp':WX.hum?'hum':null;
+const FILL=()=>WX.temp?'temp':null;
 function wxAt(a,lon,lat){const fx=(lon-WG.lo0)/WG.st,fy=(lat-WG.la0)/WG.st;if(!(fx>=0&&fy>=0&&fx<=WG.nc-1&&fy<=WG.nr-1))return NaN;
   const i=Math.min(WG.nc-2,fx|0),j=Math.min(WG.nr-2,fy|0),tx=fx-i,ty=fy-j,k=j*WG.nc+i;
   return(a[k]*(1-tx)+a[k+1]*tx)*(1-ty)+(a[k+WG.nc]*(1-tx)+a[k+WG.nc+1]*tx)*ty}
 function rampRGB(r,v){const s=r.rgb;if(v<=s[0][0])return s[0];for(let i=1;i<s.length;i++)if(v<=s[i][0]){const a=s[i-1],b=s[i],t=(v-a[0])/(b[0]-a[0]);return[v,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,a[3]+(b[3]-a[3])*t]}return s[s.length-1]}
-function wxImg(f){if(WX.img[f])return WX.img[f];const a=WX.g[f==='temp'?'T':'H'],r=RAMP[f],w=(WG.nc-1)*WXUP+1,h=(WG.nr-1)*WXUP+1;
+function wxImg(f){if(WX.img[f])return WX.img[f];const a=WX.g[f==='temp'?'T':'R'],r=RAMP[f],w=(WG.nc-1)*WXUP+1,h=(WG.nr-1)*WXUP+1;
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true}),d=x.createImageData(w,h);
-  for(let py=0;py<h;py++){const lat=WG.la1-py/WXUP*WG.st;for(let px=0;px<w;px++){const v=wxAt(a,WG.lo0+px/WXUP*WG.st,lat),o=(py*w+px)*4;if(isNaN(v))continue;const q=rampRGB(r,v);d.data[o]=q[1];d.data[o+1]=q[2];d.data[o+2]=q[3];d.data[o+3]=255}}
+  for(let py=0;py<h;py++){const lat=WG.la1-py/WXUP*WG.st;for(let px=0;px<w;px++){const v=wxAt(a,WG.lo0+px/WXUP*WG.st,lat),o=(py*w+px)*4;if(isNaN(v))continue;if(f==='rain'&&v<0.05)continue;const q=rampRGB(r,v);d.data[o]=q[1];d.data[o+1]=q[2];d.data[o+2]=q[3];d.data[o+3]=f==='rain'?Math.round(255*Math.min(1,.45+v/6)):255}}
   x.putImageData(d,0,0);return WX.img[f]=c}
-function wxField(){if(!FILL()||!WX.g)return;const im=wxImg(FILL()),x0=PX(WG.lo0),x1=PX(WG.lo1),y0=PY(WG.la1),y1=PY(WG.la0),dx=(x1-x0)/(im.width-1),dy=(y1-y0)/(im.height-1);
-  cx.save();cx.globalAlpha=.55;cx.imageSmoothingEnabled=true;cx.drawImage(im,x0-dx/2,y0-dy/2,dx*im.width,dy*im.height);cx.restore();if(WX.temp&&WX.hum)wxContours()}
+let RC=null,RPAT=null;
+function wxField(){if(!WX.g)return;for(const f of['temp','rain']){if(!WX[f])continue;const im=wxImg(f),x0=PX(WG.lo0),x1=PX(WG.lo1),y0=PY(WG.la1),y1=PY(WG.la0),dx=(x1-x0)/(im.width-1),dy=(y1-y0)/(im.height-1);
+  if(f==='temp'){cx.save();cx.globalAlpha=.55;cx.imageSmoothingEnabled=true;cx.drawImage(im,x0-dx/2,y0-dy/2,dx*im.width,dy*im.height);cx.restore();continue}
+  // rain: blue streaks where it rains, denser look where heavier
+  if(!RC)RC=document.createElement('canvas');if(RC.width!==cv.width||RC.height!==cv.height){RC.width=cv.width;RC.height=cv.height}
+  const g=RC.getContext('2d',{willReadFrequently:true});g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.clearRect(0,0,RC.width,RC.height);
+  g.setTransform(dpr*V.k,0,0,dpr*V.k,dpr*V.ox,dpr*V.oy);g.imageSmoothingEnabled=true;g.drawImage(im,x0-dx/2,y0-dy/2,dx*im.width,dy*im.height);
+  if(!RPAT){const p=document.createElement('canvas');p.width=p.height=Math.round(9*dpr);const q=p.getContext('2d');q.scale(dpr,dpr);q.fillStyle='rgba(30,110,255,.30)';q.fillRect(0,0,9,9);q.strokeStyle='#0b3fc4';q.lineWidth=1.5;q.lineCap='round';q.beginPath();q.moveTo(6.5,1);q.lineTo(3.5,7.5);q.stroke();RPAT=g.createPattern(p,'repeat')}
+  g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-in';g.fillStyle=RPAT;g.fillRect(0,0,RC.width,RC.height);g.globalCompositeOperation='source-over';
+  cx.save();cx.setTransform(1,0,0,1,0,0);cx.drawImage(RC,0,0);cx.restore()}}
 
 // humidity contour lines (marching squares on a 0.5° resampling of the grid), cached per data set
-const HLEV=[20,40,60,80];
-function wxCont(){if(WX.cont)return WX.cont;const st=.5,nc=Math.round((WG.lo1-WG.lo0)/st)+1,nr=Math.round((WG.la1-WG.la0)/st)+1,v=new Float32Array(nc*nr);
-  for(let j=0;j<nr;j++)for(let i=0;i<nc;i++)v[j*nc+i]=wxAt(WX.g.H,WG.lo0+i*st,WG.la0+j*st);
-  const out=HLEV.map(L=>{const seg=[];const X=i=>PX(WG.lo0+i*st),Y=j=>PY(WG.la0+j*st);
-    for(let j=0;j<nr-1;j++)for(let i=0;i<nc-1;i++){const a=v[j*nc+i],b=v[j*nc+i+1],c=v[(j+1)*nc+i+1],d=v[(j+1)*nc+i];if(isNaN(a+b+c+d))continue;
-      const pts=[];const ed=(p,q,x0,y0,x1,y1)=>{if((p<L)!==(q<L)){const t=(L-p)/(q-p);pts.push(X(x0+(x1-x0)*t),Y(y0+(y1-y0)*t))}};
-      ed(a,b,i,j,i+1,j);ed(b,c,i+1,j,i+1,j+1);ed(d,c,i,j+1,i+1,j+1);ed(a,d,i,j,i,j+1);
-      if(pts.length===4)seg.push(...pts);else if(pts.length===8){seg.push(pts[0],pts[1],pts[2],pts[3],pts[4],pts[5],pts[6],pts[7])}}
-    return{L,seg:new Float32Array(seg)}});
-  return WX.cont=out}
-function wxContours(){const lw=1/V.k;for(const{L,seg}of wxCont()){cx.beginPath();for(let k=0;k<seg.length;k+=4){cx.moveTo(seg[k],seg[k+1]);cx.lineTo(seg[k+2],seg[k+3])}
-  cx.strokeStyle=`rgba(${L>=60?'110,40,190':'150,80,210'},${.5+L/250})`;cx.lineWidth=lw*(0.9+L/50);cx.setLineDash([lw*7,lw*4]);cx.stroke()}cx.setLineDash([])}
-function wxContLabels(){if(!(WX.temp&&WX.hum)||!WX.g)return;cx.font='700 10px Figtree,system-ui';cx.textAlign='center';cx.textBaseline='middle';cx.lineWidth=3;
-  for(const{L,seg}of wxCont()){let last=-1e9;for(let k=0;k<seg.length;k+=4){const x=sx(seg[k]),y=sy(seg[k+1]);if(x<20||x>Wd-20||y<20||y>Ht-20)continue;if(k-last<4*70)continue;last=k;
-    cx.strokeStyle=C.bg;cx.strokeText(L+'%',x,y);cx.fillStyle='#6e28be';cx.fillText(L+'%',x,y)}}cx.textAlign='left';cx.textBaseline='alphabetic'}
+function wxContLabels(){}
 const dark=()=>{const m=/(\d+),\s*(\d+),\s*(\d+)/.exec(C.bg||'');return m?(+m[1]+ +m[2]+ +m[3])<300:false};
 const wxInk=a=>dark()?`rgba(255,255,255,${a})`:`rgba(18,28,58,${a})`;
 // static arrows when the user prefers reduced motion
@@ -632,16 +626,16 @@ let wLast=0;function wxFrame(ts){wRaf=0;if(!WX.wind||!WX.g||reduce.matches||docu
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastV='';wxStart();if(wxOn()&&Date.now()-WX.t>WXTTL)wxLoad()}});
 reduce.addEventListener?.('change',()=>{wxStart();draw()});
 // data
-function wxSet(c){const f=a=>Float32Array.from(a,v=>v==null?NaN:v);WX.g={T:f(c.T),H:f(c.H),U:f(c.U),V:f(c.V)};WX.t=c.t;WX.obs=c.obs;WX.img={};WX.cont=null;lastV='';draw();wxStart()}
+function wxSet(c){const f=a=>Float32Array.from(a,v=>v==null?NaN:v);WX.g={T:f(c.T),R:f(c.R),U:f(c.U),V:f(c.V)};WX.t=c.t;WX.obs=c.obs;WX.img={};WX.cont=null;lastV='';draw();wxStart()}
 async function wxLoad(force){if(WX.busy)return;
-  if(!force){try{const c=JSON.parse(localStorage.getItem(WXKEY)||'null');if(c&&c.v===1&&Date.now()-c.t<WXTTL){wxSet(c);wxUI();return}}catch(e){}}
+  if(!force){try{const c=JSON.parse(localStorage.getItem(WXKEY)||'null');if(c&&c.v===2&&Date.now()-c.t<WXTTL){wxSet(c);wxUI();return}}catch(e){}}
   WX.busy=true;WX.err='';wxUI();
   try{const la=[],lo=[];for(let j=0;j<WG.nr;j++)for(let i=0;i<WG.nc;i++){la.push(WG.la0+j*WG.st);lo.push(WG.lo0+i*WG.st)}
-    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=GMT`);
+    const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,precipitation,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=GMT`);
     if(!r.ok)throw new Error(r.status===429?'too many requests, try again in a minute':'HTTP '+r.status);
     let a=await r.json();if(!Array.isArray(a))a=[a];if(a.length!==WG.nr*WG.nc)throw new Error('unexpected reply');
-    const c={v:1,t:Date.now(),obs:a[0].current.time,T:[],H:[],U:[],V:[]};
-    for(const p of a){const q=p.current||{},s=q.wind_speed_10m,d=(q.wind_direction_10m??NaN)*Math.PI/180;c.T.push(q.temperature_2m??null);c.H.push(q.relative_humidity_2m??null);
+    const c={v:2,t:Date.now(),obs:a[0].current.time,T:[],R:[],U:[],V:[]};
+    for(const p of a){const q=p.current||{},s=q.wind_speed_10m,d=(q.wind_direction_10m??NaN)*Math.PI/180;c.T.push(q.temperature_2m??null);c.R.push(q.precipitation==null?null:q.precipitation*3600/((p.current&&p.current.interval)||900));
       // direction is where the wind comes from: it blows towards the opposite side
       c.U.push(s==null||isNaN(d)?null:-s*Math.sin(d));c.V.push(s==null||isNaN(d)?null:-s*Math.cos(d))}
     try{localStorage.setItem(WXKEY,JSON.stringify(c))}catch(e){}wxSet(c)}
@@ -649,22 +643,22 @@ async function wxLoad(force){if(WX.busy)return;
   WX.busy=false;wxUI()}
 setInterval(()=>{if(wxOn()&&!document.hidden&&Date.now()-WX.t>WXTTL)wxLoad()},5*60e3);
 const compass=d=>['N','NE','E','SE','S','SW','W','NW'][Math.round(((d%360)+360)%360/45)%8];
-function wxHere(lon,lat){if(!WX.g)return'';const t=wxAt(WX.g.T,lon,lat),h=wxAt(WX.g.H,lon,lat),u=wxAt(WX.g.U,lon,lat),v=wxAt(WX.g.V,lon,lat);if(isNaN(t))return'';
-  const sp=Math.hypot(u,v)*3.6,from=Math.atan2(-u,-v)*180/Math.PI;return`${t.toFixed(1)} °C · ${Math.round(h)}% humidity · wind ${Math.round(sp)} km/h from ${compass(from)}`}
+function wxHere(lon,lat){if(!WX.g)return'';const t=wxAt(WX.g.T,lon,lat),h=wxAt(WX.g.R,lon,lat),u=wxAt(WX.g.U,lon,lat),v=wxAt(WX.g.V,lon,lat);if(isNaN(t))return'';
+  const sp=Math.hypot(u,v)*3.6,from=Math.atan2(-u,-v)*180/Math.PI;return`${t.toFixed(1)} °C · ${h>=0.05?`rain ${h.toFixed(1)} mm/h`:'no rain'} · wind ${Math.round(sp)} km/h from ${compass(from)}`}
 let tipT=0;function wxTip(e,tap){if(!wxOn()||!WX.g)return false;const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,lon=((mx-V.ox)/V.k)/K+68,lat=37.6-(my-V.oy)/V.k;
   const txt=wxHere(lon,lat);if(!txt)return false;const tip=$('tip');tip.textContent=txt;tip.style.display='block';tip.style.left=Math.max(4,Math.min(mx+12,r.width-tip.offsetWidth-4))+'px';tip.style.top=(my+12)+'px';
   clearTimeout(tipT);if(tap)tipT=setTimeout(()=>tip.style.display='none',3500);return true}
-function wxUI(){$('wx-wind').setAttribute('aria-pressed',WX.wind);$('wx-temp').setAttribute('aria-pressed',WX.temp);$('wx-hum').setAttribute('aria-pressed',WX.hum);
+function wxUI(){$('wx-wind').setAttribute('aria-pressed',WX.wind);$('wx-temp').setAttribute('aria-pressed',WX.temp);$('wx-rain').setAttribute('aria-pressed',WX.rain);
   const box=$('wxinfo');if(!wxOn()){box.style.display='none';return}box.style.display='block';
   const when=WX.obs?new Date(WX.obs+'Z').toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';let h='';
   if(FILL()&&WX.g){const r=RAMP[FILL()],s0=r.s[0][0],s1=r.s[r.s.length-1][0];h+=`<div class="rl" title="${r.name}"><span>${s0}</span><div class="ramp" style="background:linear-gradient(90deg,${r.s.map(([v,c])=>`${c} ${((v-s0)/(s1-s0)*100).toFixed(1)}%`).join(',')})"></div><span>${s1} ${r.u}</span></div>`}
-  const bits=[];if(WX.temp&&WX.hum&&WX.g)bits.push('<b style="color:#6e28be">┄</b> RH 20–80 %');
+  const bits=[];if(WX.rain&&WX.g){let m=0,n=0;for(const v of WX.g.R)if(v>=0.05){n++;if(v>m)m=v}bits.push(`<b style="color:#1f5fe0">●</b> ${n?`rain up to ${m.toFixed(1)} mm/h`:'no rain now'}`)}
   if(WX.wind&&WX.g){let m=0;for(let k=0;k<WX.g.U.length;k++){const s=Math.hypot(WX.g.U[k],WX.g.V[k]);if(s>m)m=s}bits.push(`wind ≤${Math.round(m*3.6)} km/h`)}
   bits.push(`<a href="https://open-meteo.com/" target="_blank" rel="noopener" title="Weather data by Open-Meteo.com (CC BY 4.0)${when?', observed '+when:''}">Open-Meteo</a>`);
   if(WX.busy)bits.unshift('loading…');h+=`<div>${bits.join(' · ')}</div>`;if(WX.err)h+=`<div class="err">${esc(WX.err)}</div>`;box.innerHTML=h}
-function wxSave(){try{localStorage.setItem('rail-wxon',JSON.stringify({v:2,wind:WX.wind,temp:WX.temp,hum:WX.hum}))}catch(e){}}
+function wxSave(){try{localStorage.setItem('rail-wxon',JSON.stringify({v:3,wind:WX.wind,temp:WX.temp,rain:WX.rain}))}catch(e){}}
 function wxToggle(k){WX[k]=!WX[k];wxSave();wxUI();if(wxOn()&&(!WX.g||Date.now()-WX.t>WXTTL))wxLoad();wxStart();draw()}
-$('wx-wind').onclick=()=>wxToggle('wind');$('wx-temp').onclick=()=>wxToggle('temp');$('wx-hum').onclick=()=>wxToggle('hum');$('wx-re').onclick=()=>wxLoad(true);
+$('wx-wind').onclick=()=>wxToggle('wind');$('wx-temp').onclick=()=>wxToggle('temp');$('wx-rain').onclick=()=>wxToggle('rain');$('wx-re').onclick=()=>wxLoad(true);
 wxUI();if(wxOn())wxLoad();
 
 // ---------- live running status (RailRadar, user's own API key) ----------
