@@ -254,7 +254,16 @@ async function load(){
 
 // projected points of the hop from station a to station b: real track if known, else a straight line
 let NETM=null,MODE=(()=>{try{return localStorage.getItem('rstyle')==='straight'?'straight':'curved'}catch(e){return 'curved'}})();
-function buildNet(){NET=[[1,3,.5],[3,15,.9],[15,1e9,1.5]].map(([lo,hi,w])=>{const P=new Path2D();for(const[key,v]of NETM){if(v<lo||v>=hi)continue;const f=hop(Math.floor(key/9000),key%9000);smooth(P,f,idn,idn,false)}return{P,w}});}
+function buildNet(){const TS=3;NETK='';
+  NET=[[1,3,.5],[3,15,.9],[15,1e9,1.5]].map(([lo,hi,w])=>{const tiles=new Map(),L=new Path2D();
+    for(const[key,v]of NETM){if(v<lo||v>=hi)continue;const f=hop(Math.floor(key/9000),key%9000);if(f.length<4)continue;
+      let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let q=0;q<f.length;q+=2){x0=Math.min(x0,f[q]);x1=Math.max(x1,f[q]);y0=Math.min(y0,f[q+1]);y1=Math.max(y1,f[q+1])}
+      const tk=Math.floor((x0+x1)/2/TS)*1000+Math.floor((y0+y1)/2/TS);let t=tiles.get(tk);if(!t)tiles.set(tk,t={P:new Path2D(),bb:[1e9,1e9,-1e9,-1e9]});
+      smooth(t.P,f,idn,idn,false);t.bb=[Math.min(t.bb[0],x0),Math.min(t.bb[1],y0),Math.max(t.bb[2],x1),Math.max(t.bb[3],y1)];
+      // light version for zoomed-out views: points at least ~0.25 apart
+      L.moveTo(f[0],f[1]);let px=f[0],py=f[1];for(let q=2;q<f.length;q+=2){const last=q===f.length-2;if(last||Math.abs(f[q]-px)+Math.abs(f[q+1]-py)>.25){L.lineTo(f[q],f[q+1]);px=f[q];py=f[q+1]}}}
+    return{w,tiles:[...tiles.values()],L}})}
+let NETC=null,NETK='';
 const hopCache=new Map();
 function hop(a,b){const k=a<b?a*9000+b:b*9000+a;let f=MODE==='straight'?null:SH.get(k);
   if(!f){f=hopCache.get(-k);if(!f){const lo=Math.min(a,b),hi=Math.max(a,b),A=S[lo],B=S[hi];f=MODE==='straight'?new Float32Array([A.x,A.y,B.x,B.y]):arc(A.x,A.y,B.x,B.y);hopCache.set(-k,f)}}
@@ -285,18 +294,31 @@ const ALWAYS=new Set(['BLGR']),PINC='#d4007a';let PINS=new Set(),pinMode=false;
 const homeK=()=>Math.min((Wd-20)/(HOME.x1-HOME.x0),(Ht-20)/(HOME.y1-HOME.y0));
 const PAL=['#0a5cff','#e6261f','#00a05a','#ff8a00','#8a3ffc','#0099b0','#d4007a','#6b7a00'];
 function draw(){if(raf)return;raf=requestAnimationFrame(render)}
-function render(){
-  raf=0;if(!Wd)return;
+// while panning or pinching, move the last full picture instead of redrawing everything; redraw fully once the finger stops
+let SNAP=null,SNV=null,INTER=0,idleT=0;
+function gesture(){INTER=1;clearTimeout(idleT);idleT=setTimeout(()=>{INTER=0;draw();wxStart&&wxStart()},140)}
+function render(){raf=0;if(!Wd)return;
+  if(INTER&&SNAP&&SNV){const f=V.k/SNV.k,dx=V.ox-SNV.ox*f,dy=V.oy-SNV.oy*f;cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.setTransform(dpr*f,0,0,dpr*f,dpr*dx,dpr*dy);cx.drawImage(SNAP,0,0,Wd,Ht);cx.setTransform(dpr,0,0,dpr,0,0);return}
+  renderFull();
+  if(!SNAP)SNAP=document.createElement('canvas');if(SNAP.width!==cv.width||SNAP.height!==cv.height){SNAP.width=cv.width;SNAP.height=cv.height}
+  const g=SNAP.getContext('2d',{willReadFrequently:true});g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,SNAP.width,SNAP.height);g.drawImage(cv,0,0);SNV={k:V.k,ox:V.ox,oy:V.oy}}
+function renderFull(){
   cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,Wd,Ht);
   cx.setTransform(dpr*V.k,0,0,dpr*V.k,dpr*V.ox,dpr*V.oy);
   // states
   const lw=1/V.k;
-  G.forEach((st,i)=>{cx.beginPath();for(const r of st.r){cx.moveTo(r[0],r[1]);for(let j=2;j<r.length;j+=2)cx.lineTo(r[j],r[j+1]);cx.closePath()}cx.fillStyle=i%2?C.land2:C.land;cx.fill();cx.lineWidth=lw*.8;cx.strokeStyle=C.edge;cx.stroke()});
+  const vx0=-V.ox/V.k,vy0=-V.oy/V.k,vx1=(Wd-V.ox)/V.k,vy1=(Ht-V.oy)/V.k;
+  G.forEach((st,i)=>{const b=st.bb;if(b&&(b[2]<vx0||b[0]>vx1||b[3]<vy0||b[1]>vy1))return;cx.beginPath();for(const r of st.r){cx.moveTo(r[0],r[1]);for(let j=2;j<r.length;j+=2)cx.lineTo(r[j],r[j+1]);cx.closePath()}cx.fillStyle=i%2?C.land2:C.land;cx.fill();cx.lineWidth=lw*.8;cx.strokeStyle=C.edge;cx.stroke()});
   wxField();
   // network: red normally, grey and faint when trains are highlighted
-  if(NET){const dim=HL.trains.length>0;
-    for(const{P,w}of NET){
-      cx.lineWidth=lw*w*(V.k>60?1.4:1);cx.strokeStyle=dim?C.mut:C.line;cx.globalAlpha=dim?.13:.5;cx.lineCap='round';cx.lineJoin='round';cx.stroke(P)}cx.globalAlpha=1}
+  if(NET){const dim=HL.trains.length>0,far=V.k<homeK()*2.5,key=[V.k,V.ox,V.oy,Wd,Ht,dpr,dim,C.line,C.mut].join();
+    if(!NETC)NETC=document.createElement('canvas');
+    if(key!==NETK||NETC.width!==cv.width||NETC.height!==cv.height){NETK=key;if(NETC.width!==cv.width||NETC.height!==cv.height){NETC.width=cv.width;NETC.height=cv.height}
+      const g=NETC.getContext('2d',{willReadFrequently:true});g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,NETC.width,NETC.height);g.setTransform(dpr*V.k,0,0,dpr*V.k,dpr*V.ox,dpr*V.oy);
+      const vx0=-V.ox/V.k,vy0=-V.oy/V.k,vx1=(Wd-V.ox)/V.k,vy1=(Ht-V.oy)/V.k;g.lineCap='butt';g.lineJoin='bevel';g.strokeStyle=dim?C.mut:C.line;g.globalAlpha=dim?.13:.5;
+      for(const{w,tiles,L}of NET){if(V.k<homeK()*1.8&&w<.6)continue;g.lineWidth=lw*w*(V.k>60?1.4:1);
+        if(far)g.stroke(L);else for(const t of tiles){const b=t.bb;if(b[2]<vx0||b[0]>vx1||b[3]<vy0||b[1]>vy1)continue;g.stroke(t.P)}}}
+    cx.setTransform(1,0,0,1,0,0);cx.drawImage(NETC,0,0);cx.setTransform(dpr*V.k,0,0,dpr*V.k,dpr*V.ox,dpr*V.oy)}
   cx.setTransform(dpr,0,0,dpr,0,0);
   wxArrows();wxContLabels();
   // state labels
@@ -418,11 +440,11 @@ function render(){
 }
 const zoomAt=(f,x,y)=>{const nk=Math.max(8,Math.min(5000,V.k*f));f=nk/V.k;V.ox=x-(x-V.ox)*f;V.oy=y-(y-V.oy)*f;V.k=nk;draw()};
 $('zin').onclick=()=>zoomAt(1.5,Wd/2,Ht/2);$('zout').onclick=()=>zoomAt(1/1.5,Wd/2,Ht/2);$('zreset').onclick=home;
-cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();zoomAt(e.deltaY>0?1/1.2:1.2,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+cv.addEventListener('wheel',e=>{e.preventDefault();gesture();const r=cv.getBoundingClientRect();zoomAt(e.deltaY>0?1/1.2:1.2,e.clientX-r.left,e.clientY-r.top)},{passive:false});
 const P=new Map();let lastD=0,moved=0;
 cv.addEventListener('pointerdown',e=>{P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;cv.setPointerCapture(e.pointerId);cv.classList.add('drag')});
 cv.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)){hover(e);return}const p=P.get(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(P.size===1){V.ox+=e.clientX-p.x;V.oy+=e.clientY-p.y;moved+=Math.abs(e.clientX-p.x)+Math.abs(e.clientY-p.y);draw()}
+  gesture();if(P.size===1){V.ox+=e.clientX-p.x;V.oy+=e.clientY-p.y;moved+=Math.abs(e.clientX-p.x)+Math.abs(e.clientY-p.y);draw()}
   else if(P.size===2){const[a,b]=[...P.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const r=cv.getBoundingClientRect();if(lastD)zoomAt(d/lastD,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);lastD=d;moved=99}});
 const up=e=>{P.delete(e.pointerId);if(P.size<2)lastD=0;if(!P.size)cv.classList.remove('drag')};
 cv.addEventListener('pointerup',e=>{up(e);if(moved<6){const s=nearest(e);if(s){if(pinMode)togglePin(s.i);else pickStation(s.i)}else wxTip(e,true)}});
@@ -598,6 +620,7 @@ function spawn(p){const x0=Math.max(PX(WG.lo0),-V.ox/V.k),x1=Math.min(PX(WG.lo1)
   p.age=0;p.life=40+Math.random()*90|0;if(x1<=x0||y1<=y0){p.x=NaN;return p}p.x=x0+Math.random()*(x1-x0);p.y=y0+Math.random()*(y1-y0);return p}
 function wxStart(){if(!wRaf&&WX.wind&&WX.g&&!reduce.matches&&!document.hidden)wRaf=requestAnimationFrame(wxFrame);if(!WX.wind||reduce.matches){wx2.setTransform(1,0,0,1,0,0);wx2.clearRect(0,0,wc.width,wc.height)}}
 let wLast=0;function wxFrame(ts){wRaf=0;if(!WX.wind||!WX.g||reduce.matches||document.hidden)return;if(ts-wLast<30){wRaf=requestAnimationFrame(wxFrame);return}wLast=ts;
+  if(INTER){wx2.setTransform(dpr,0,0,dpr,0,0);wx2.clearRect(0,0,Wd,Ht);lastV='';wRaf=0;return}
   const key=[V.k,V.ox,V.oy,Wd,Ht].join();wx2.setTransform(dpr,0,0,dpr,0,0);
   if(key!==lastV){wx2.clearRect(0,0,Wd,Ht);lastV=key;for(const p of PT){spawn(p);p.age=Math.random()*p.life|0}}
   else{wx2.globalCompositeOperation='destination-in';wx2.fillStyle='rgba(0,0,0,.86)';wx2.fillRect(0,0,Wd,Ht);wx2.globalCompositeOperation='source-over'}
