@@ -280,7 +280,7 @@ function size(){dpr=Math.min(2,window.devicePixelRatio||1);Wd=wrap.clientWidth;H
 function fitBox(x0,y0,x1,y1,pad=24){const w=x1-x0,h=y1-y0;const k=Math.min((Wd-pad*2)/Math.max(w,.05),(Ht-pad*2)/Math.max(h,.05));V.k=Math.min(k,4000);V.ox=Wd/2-(x0+w/2)*V.k;V.oy=Ht/2-(y0+h/2)*V.k;draw()}
 const home=()=>fitBox(HOME.x0,HOME.y0,HOME.x1,HOME.y1,10);
 const sx=x=>x*V.k+V.ox,sy=y=>y*V.k+V.oy;
-let HL={trains:[],marks:[],single:false,part:false},raf=0;
+let HL={trains:[],marks:[],single:false,part:false},raf=0,CALLBOX=null;
 const ALWAYS=new Set(['BLGR']),PINC='#d4007a';let PINS=new Set(),pinMode=false;
 const homeK=()=>Math.min((Wd-20)/(HOME.x1-HOME.x0),(Ht-20)/(HOME.y1-HOME.y0));
 const PAL=['#0a5cff','#e6261f','#00a05a','#ff8a00','#8a3ffc','#0099b0','#d4007a','#6b7a00'];
@@ -338,8 +338,35 @@ function render(){
     cx.font='700 12px Figtree,system-ui';cx.lineWidth=3;cx.strokeStyle=C.bg;cx.strokeText(q.label,x+12,y+4);cx.fillStyle='#d93a00';cx.fillText(q.label,x+12,y+4)}
   const placed=[];
   const hit=(x0,y0,x1,y1)=>{for(const q of placed)if(x0<q[2]&&x1>q[0]&&y0<q[3]&&y1>q[1])return true;return false};
+
+  // callout beside the selected train's route: number, name and coach order
+  CALLBOX=null;
+  if(HL.single&&curT){const t=curT;let pts=[];
+    if(HL.rr)pts=HL.rr.stops.filter(x=>x.x!=null).map(x=>[sx(x.x),sy(x.y)]);else if(HL.trains[0])for(let j=0;j<HL.trains[0].t.k;j++){const st=S[HL.trains[0].t.f[j*4]];if(st.x!=null)pts.push([sx(st.x),sy(st.y)])}
+    const vis=pts.map((q,j)=>[q,j]).filter(([q])=>q[0]>20&&q[0]<Wd-20&&q[1]>20&&q[1]<Ht-20);
+    if(vis.length){const[an,ai]=vis[Math.floor(vis.length/2)],nb=pts[Math.min(pts.length-1,ai+1)],pb=pts[Math.max(0,ai-1)];
+      let dx=nb[0]-pb[0],dy=nb[1]-pb[1];const dl=Math.hypot(dx,dy)||1;let nx=-dy/dl,ny=dx/dl;
+      const cd=COACH.get(t.n),rk=cd?(cd.rake&&cd.rake.length?cd.rake.map(c=>[c.code||'',c.classType]):String(cd.coachPosition||'').split('-').filter(Boolean).map(c=>[c,''])):[];
+      const maxW=Math.min(Wd-24,330),pad=8,cw=30,chh=17,gap=2,perRow=Math.max(1,Math.floor((maxW-pad*2+gap)/(cw+gap)));
+      cx.font='700 13px Figtree,system-ui';let title=`${t.n} ${t.nm}`;while(title.length>8&&cx.measureText(title).width>maxW-pad*2)title=title.slice(0,-2);if(title!==`${t.n} ${t.nm}`)title+='…';
+      const sub=rk.length?`Coach order · ${rk.length} coaches · engine end first`:'Coach order: tap “Coach layout”';
+      const rows=Math.ceil(rk.length/perRow),bw=Math.min(maxW,Math.max(cx.measureText(title).width,(cx.font='12px Figtree,system-ui',cx.measureText(sub).width),rk.length?Math.min(rk.length,perRow)*(cw+gap)-gap:0)+pad*2),
+        bh=pad+16+15+(rows?rows*(chh+gap)+2:0)+pad-4;
+      const fits=(bx,by)=>bx>=6&&by>=6&&bx+bw<=Wd-6&&by+bh<=Ht-6;let bx,by,ok=false;
+      for(const side of[1,-1])for(const d of[24,60,110]){const cxp=an[0]+nx*side*(d+bw/2),cyp=an[1]+ny*side*(d+bh/2);bx=cxp-bw/2;by=cyp-bh/2;if(fits(bx,by)&&!hit(bx,by,bx+bw,by+bh)){ok=true;break}}
+      if(!ok){bx=Math.max(6,Math.min(Wd-bw-6,an[0]-bw/2));by=an[1]+20+bh<Ht-6?an[1]+20:Math.max(6,an[1]-20-bh)}
+      const ex=Math.max(bx,Math.min(bx+bw,an[0])),ey=Math.max(by,Math.min(by+bh,an[1]));
+      cx.beginPath();cx.moveTo(an[0],an[1]);cx.lineTo(ex,ey);cx.lineWidth=1.5;cx.strokeStyle=C.hi;cx.stroke();cx.beginPath();cx.arc(an[0],an[1],4,0,6.283);cx.fillStyle=C.hi;cx.fill();
+      cx.beginPath();cx.roundRect?cx.roundRect(bx,by,bw,bh,9):cx.rect(bx,by,bw,bh);cx.fillStyle=C.bg;cx.globalAlpha=.94;cx.fill();cx.globalAlpha=1;cx.lineWidth=1.5;cx.strokeStyle=C.hi;cx.stroke();
+      cx.textAlign='left';cx.textBaseline='alphabetic';cx.font='700 13px Figtree,system-ui';cx.fillStyle=C.hi;cx.fillText(title,bx+pad,by+pad+12);
+      cx.font='12px Figtree,system-ui';cx.fillStyle=C.mut||C.ink;cx.fillText(sub,bx+pad,by+pad+12+15);
+      const CF={eng:['#444','#fff'],ac1:['#e8d7ff','#3a1670'],ac2:['#d7e6ff','#123c7a'],ac3:['#d6f3ea','#0d5240'],sl:['#fff1cc','#6b4a00'],gn:['#ececec','#333']};
+      cx.textAlign='center';cx.textBaseline='middle';cx.font='700 10px Figtree,system-ui';
+      rk.forEach(([c,k],j)=>{const r=Math.floor(j/perRow),q=j%perRow,x=bx+pad+q*(cw+gap),y=by+pad+12+15+6+r*(chh+gap);const f=CF[coachCls(c,k)]||CF.gn;
+        cx.fillStyle=f[0];cx.fillRect(x,y,cw,chh);cx.fillStyle=f[1];let lb=c;while(lb.length>2&&cx.measureText(lb).width>cw-3)lb=lb.slice(0,-1);cx.fillText(lb,x+cw/2,y+chh/2+.5)});
+      cx.textAlign='left';cx.textBaseline='alphabetic';placed.push([bx,by,bx+bw,by+bh]);CALLBOX=[bx,by,bx+bw,by+bh]}}
   // train number and name along each visible active line, once zoomed in
-  if(HL.trains.length&&(V.k>homeK()*1.6||HL.trains.length<=3)){
+  if(HL.trains.length&&(V.k>homeK()*1.6||HL.trains.length<=15)){
     // screen segments of every highlighted train, bucketed in a 64px grid
     const GS=64,grid=new Map(),SG=[];
     HL.trains.forEach((h,ti)=>{const t=h.t,a=HL.part?h.i:0,b=HL.part?h.j:t.k-1;
@@ -449,7 +476,7 @@ function showTrain(t){curT=t;const k=t.k,last=(k-1);$('trainIn').value=`${t.n} $
      return`<li data-s="${s.i}"><span>${esc(s.n)} <span class="c">${esc(s.c)}${s.x==null?' · not on map':''}</span></span><span class="tt">${j===0?'dep '+fm(d):j===k-1?'arr '+fm(a):fm(a)+' – '+fm(d)}</span><span class="c">Day ${day}</span><span class="k">${t.f[j*4+3]} km</span></li>`}).join('')}</ol>
    <p class="sum" style="margin-top:8px">Tap a stop to see every train at that station.</p>`;
   $('trainOut').insertAdjacentHTML('afterbegin',`<div class="live" id="trLive">${liveTrHTML(t)}</div>`);
-  HL={trains:[{t}],marks:[],single:true};fitStations([...Array(k)].map((_,j)=>S[t.f[j*4]]));draw()}
+  HL={trains:[{t}],marks:[],single:true};fitStations([...Array(k)].map((_,j)=>S[t.f[j*4]]));draw();coachAuto(t)}
 ac($('trainIn'),q=>findTrAll(q),trLab,t=>{t.rrOnly?showRR(t):showTrain(t)});
 $('trainOut').addEventListener('click',e=>{const li=e.target.closest('li[data-s]');if(li)pickStation(+li.dataset.s)});
 
@@ -575,7 +602,7 @@ let wLast=0;function wxFrame(ts){wRaf=0;if(!WX.wind||!WX.g||reduce.matches||docu
   const SP=.8;wx2.lineWidth=1.4;wx2.lineCap='round';wx2.strokeStyle=wxInk(.85);wx2.beginPath();
   for(const p of PT){if(isNaN(p.x)||++p.age>p.life){spawn(p);continue}const lon=p.x/K+68,lat=37.6-p.y,u=wxAt(WX.g.U,lon,lat),v=wxAt(WX.g.V,lon,lat);if(isNaN(u)){spawn(p);continue}
     const ax=sx(p.x),ay=sy(p.y);p.x+=u*SP/V.k;p.y-=v*SP/V.k;wx2.moveTo(ax,ay);wx2.lineTo(sx(p.x),sy(p.y))}
-  wx2.stroke();wRaf=requestAnimationFrame(wxFrame)}
+  wx2.stroke();if(CALLBOX)wx2.clearRect(CALLBOX[0]-2,CALLBOX[1]-2,CALLBOX[2]-CALLBOX[0]+4,CALLBOX[3]-CALLBOX[1]+4);wRaf=requestAnimationFrame(wxFrame)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastV='';wxStart();if(wxOn()&&Date.now()-WX.t>WXTTL)wxLoad()}});
 reduce.addEventListener?.('change',()=>{wxStart();draw()});
 // data
@@ -698,7 +725,7 @@ async function showRR(t){curT=t;tab('train');$('trainIn').value=`${t.n} ${t.nm}`
     <div class="sub">${stops.length} stops${r.distance?` · ${Math.round(r.distance)} km`:''}${r.duration?` · ${dur(r.duration)}`:''}${r.type?` · ${esc(r.type)}`:''}${days?` · runs ${esc(days)}`:''}</div>
     <div class="sub" style="font-size:13px">Current timetable and track from RailRadar${t.rrOnly?'':' · <a href="#" data-local>show the 2017 timetable</a>'}</div></div>
     <ol class="stops" style="margin-top:12px">${stops.map((x,j)=>`<li${x.code&&CODE[x.code]!=null?` data-s="${CODE[x.code]}"`:''}><span>${esc(x.name||x.code)} <span class="c">${esc(x.code||'')}${x.pf?` · PF ${esc(x.pf)}`:''}</span></span><span class="tt">${j===0?'dep '+esc(x.dep||''):j===stops.length-1?'arr '+esc(x.arr||''):esc(x.arr||'')+' – '+esc(x.dep||'')}</span><span class="c">Day ${x.day||1}</span><span class="k">${x.km!=null?Math.round(x.km)+' km':''}</span></li>`).join('')}</ol>`;
-  HL={trains:[],marks:[],single:true,rr:{stops,geo}};fitStations(stops.filter(x=>x.x!=null));draw()}
+  HL={trains:[],marks:[],single:true,rr:{stops,geo}};fitStations(stops.filter(x=>x.x!=null));draw();coachAuto(t)}
 // list of trains being followed live, with one refresh for all
 function liveList(){const b=$('livelist');if(!b)return;const L=[...LIVE.tr.values()].filter(c=>c.tr);
   b.innerHTML=L.length?`<span>Live on map</span>${L.map(c=>`<span class="pc"><button data-lgo="${esc(c.tr.n)}">${esc(c.pos?c.pos.label:c.tr.n)}</button><button data-lun="${esc(c.tr.n)}" aria-label="Stop following ${esc(c.tr.n)}">×</button></span>`).join('')}<button class="btn" id="lrefresh" style="min-height:32px">Refresh all (${L.length})</button>`:''}
@@ -746,9 +773,10 @@ async function dbBoot(){const cat=await dbGet('catalogue','trains');if(cat&&cat.
 async function rrc(kind,id,path,maxAge){if(maxAge){const c=await dbGet(kind,id);if(c&&Date.now()-c._t<maxAge)return c}const d=await rr(path);d._t=Date.now();await dbPut(kind,id,d);return d}
 const ageTxt=t=>t?`saved ${ago(t)}`:'';
 // coach layout
+const COACH=new Map();async function coachAuto(t){try{const d=await rrc('coaches',t.n,`/trains/${encodeURIComponent(t.n)}/coaches`,30*864e5);COACH.set(t.n,d);if(curT===t)draw()}catch(e){}}
 const coachCls=(c,k)=>{k=String(k||'').toUpperCase();if(/^(ENG|LOCO)/i.test(c)||k==='LOCO')return'eng';if(k)return k==='1A'||k==='EA'||k==='EC'?'ac1':k==='2A'||k==='CC'?'ac2':k==='3A'||k==='3E'?'ac3':k==='SL'?'sl':'gn';return/^H/i.test(c)?'ac1':/^A/i.test(c)?'ac2':/^B|^M/i.test(c)?'ac3':/^S\d/i.test(c)?'sl':'gn'};
 async function coaches(t){const box=$('trExtra');box.innerHTML='<p class="sum">Loading coach layout…</p>';
-  try{const d=await rrc('coaches',t.n,`/trains/${encodeURIComponent(t.n)}/coaches`,30*864e5);const rk=d.rake||[];
+  try{const d=await rrc('coaches',t.n,`/trains/${encodeURIComponent(t.n)}/coaches`,30*864e5);COACH.set(t.n,d);draw();const rk=d.rake||[];
     const parts=rk.length?rk.map(c=>`<span class="${coachCls(c.code||'',c.classType)}" title="${esc((c.classType||'')+' '+(c.className||''))}">${esc(c.code||'')}</span>`):String(d.coachPosition||'').split('-').filter(Boolean).map(c=>`<span class="${coachCls(c)}">${esc(c)}</span>`);
     const sum=d.summary?Object.entries(d.summary).map(([k,v])=>`${v}× ${esc(k)}`).join(' · '):'';
     box.innerHTML=`<div class="lcard"><div class="big">Coach layout · ${d.totalCoaches||parts.length} coaches</div><div class="rake">${parts.join('')}</div><div class="sub" style="color:var(--mut);font-size:13px">${sum}${sum?' · ':''}engine end first · ${ageTxt(d._t)} · RailRadar</div></div>`}
