@@ -37,12 +37,12 @@ button,input,select{font:inherit;color:inherit}
 #wxbtns{display:flex;gap:4px;background:color-mix(in srgb,var(--bg) 92%,transparent);border:1px solid var(--bd);border-radius:12px;padding:4px;box-shadow:0 2px 10px #0002}
 #wxbtns button{min-height:36px;padding:0 10px;border:0;border-radius:9px;background:none;font-size:13px;font-weight:700;color:var(--mut);cursor:pointer;display:inline-flex;align-items:center;gap:5px}
 #wxbtns button[aria-pressed=true]{background:var(--hi);color:#fff}
-#wxinfo{display:none;width:220px;font-size:12px;line-height:1.35;color:var(--mut);background:color-mix(in srgb,var(--bg) 92%,transparent);border:1px solid var(--bd);border-radius:10px;padding:7px 9px;box-shadow:0 2px 10px #0002}
+#wxinfo{display:none;white-space:nowrap;font-size:10.5px;line-height:1.3;color:var(--mut);background:color-mix(in srgb,var(--bg) 88%,transparent);border-radius:8px;padding:3px 7px}
 #wxinfo b{color:var(--ink)}#wxinfo a{color:inherit}
-#wxinfo .ramp{height:9px;border-radius:5px;margin:5px 0 2px}
-#wxinfo .rl{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+#wxinfo .ramp{flex:1;min-width:70px;height:6px;border-radius:3px;margin:0 5px}
+#wxinfo .rl{display:flex;align-items:center;font-variant-numeric:tabular-nums}
 #wxinfo .err{color:var(--line)}
-@media(max-width:600px){#wxinfo{width:190px;font-size:11px;padding:5px 8px}#wxinfo .hint{display:none}#wxbar{bottom:12px}}
+@media(max-width:600px){#wxinfo{font-size:10px}#wxbar{bottom:12px}}
 </style>
 <main>
 <section id="mapwrap" aria-label="Map of India with state borders and train routes">
@@ -280,7 +280,7 @@ function size(){dpr=Math.min(2,window.devicePixelRatio||1);Wd=wrap.clientWidth;H
 function fitBox(x0,y0,x1,y1,pad=24){const w=x1-x0,h=y1-y0;const k=Math.min((Wd-pad*2)/Math.max(w,.05),(Ht-pad*2)/Math.max(h,.05));V.k=Math.min(k,4000);V.ox=Wd/2-(x0+w/2)*V.k;V.oy=Ht/2-(y0+h/2)*V.k;draw()}
 const home=()=>fitBox(HOME.x0,HOME.y0,HOME.x1,HOME.y1,10);
 const sx=x=>x*V.k+V.ox,sy=y=>y*V.k+V.oy;
-let HL={trains:[],marks:[],single:false,part:false},raf=0,CALLBOX=null;
+let HL={trains:[],marks:[],single:false,part:false},raf=0,LABP=null;
 const ALWAYS=new Set(['BLGR']),PINC='#d4007a';let PINS=new Set(),pinMode=false;
 const homeK=()=>Math.min((Wd-20)/(HOME.x1-HOME.x0),(Ht-20)/(HOME.y1-HOME.y0));
 const PAL=['#0a5cff','#e6261f','#00a05a','#ff8a00','#8a3ffc','#0099b0','#d4007a','#6b7a00'];
@@ -339,34 +339,37 @@ function render(){
   const placed=[];
   const hit=(x0,y0,x1,y1)=>{for(const q of placed)if(x0<q[2]&&x1>q[0]&&y0<q[3]&&y1>q[1])return true;return false};
 
-  // callout beside the selected train's route: number, name and coach order
-  CALLBOX=null;
-  if(HL.single&&curT){const t=curT;let pts=[];
-    if(HL.rr)pts=HL.rr.stops.filter(x=>x.x!=null).map(x=>[sx(x.x),sy(x.y)]);else if(HL.trains[0])for(let j=0;j<HL.trains[0].t.k;j++){const st=S[HL.trains[0].t.f[j*4]];if(st.x!=null)pts.push([sx(st.x),sy(st.y)])}
-    const vis=pts.map((q,j)=>[q,j]).filter(([q])=>q[0]>20&&q[0]<Wd-20&&q[1]>20&&q[1]<Ht-20);
-    if(vis.length){const[an,ai]=vis[Math.floor(vis.length/2)],nb=pts[Math.min(pts.length-1,ai+1)],pb=pts[Math.max(0,ai-1)];
-      let dx=nb[0]-pb[0],dy=nb[1]-pb[1];const dl=Math.hypot(dx,dy)||1;let nx=-dy/dl,ny=dx/dl;
+  // along the selected train's track: number and name on one side, coach numbers on the other
+  LABP=null;
+  if(HL.single&&curT){const t=curT,m=[];
+    if(HL.rr){const r=HL.rr;if(r.geo&&r.geo.length>3)for(let k=0;k<r.geo.length;k+=2)m.push(r.geo[k],r.geo[k+1]);else for(const st of r.stops)if(st.x!=null)m.push(st.x,st.y)}
+    else if(HL.trains[0]){const T0=HL.trains[0].t;for(let j=0;j<T0.k-1;j++){const A=S[T0.f[j*4]],B=S[T0.f[j*4+4]];if(A.x==null||B.x==null)continue;const f=hop(A.i,B.i);for(let q=0;q<f.length;q+=2)m.push(f[q],f[q+1])}}
+    // longest run of the track that is on screen
+    let best=[],run=[];const cr=cv.getBoundingClientRect(),cov=['panel','wxbar'].map(id=>{const e=$(id);if(!e||!e.offsetWidth)return null;const b=e.getBoundingClientRect();return[b.left-cr.left-8,b.top-cr.top-8,b.right-cr.left+8,b.bottom-cr.top+8]}).filter(Boolean);
+    const inS=(x,y)=>x>14&&x<Wd-14&&y>14&&y<Ht-14&&!cov.some(b=>x>b[0]&&x<b[2]&&y>b[1]&&y<b[3]);
+    for(let k=0;k<m.length;k+=2){const x=sx(m[k]),y=sy(m[k+1]);if(inS(x,y)){const L=run[run.length-1];if(!L||Math.hypot(x-L[0],y-L[1])>1.5)run.push([x,y])}else{if(run.length>best.length)best=run;run=[]}}
+    if(run.length>best.length)best=run;
+    if(best.length>1){let P=best;const ddx=P[P.length-1][0]-P[0][0],ddy=P[P.length-1][1]-P[0][1];if(ddx<0||(Math.abs(ddx)<Math.abs(ddy)*.3&&ddy>0))P=P.slice().reverse();
+      const cum=[0];for(let k=1;k<P.length;k++)cum.push(cum[k-1]+Math.hypot(P[k][0]-P[k-1][0],P[k][1]-P[k-1][1]));const tot=cum[cum.length-1];
+      const at=d=>{d=Math.max(0,Math.min(tot,d));let lo=0,hi=cum.length-1;while(hi-lo>1){const mi=(lo+hi)>>1;cum[mi]<=d?lo=mi:hi=mi}const u=(d-cum[lo])/((cum[hi]-cum[lo])||1);return[P[lo][0]+(P[hi][0]-P[lo][0])*u,P[lo][1]+(P[hi][1]-P[lo][1])*u]};
+      const ang=d=>{const a=at(d-10),b=at(d+10);return Math.atan2(b[1]-a[1],b[0]-a[0])};
       const cd=COACH.get(t.n),rk=cd?(cd.rake&&cd.rake.length?cd.rake.map(c=>[c.code||'',c.classType]):String(cd.coachPosition||'').split('-').filter(Boolean).map(c=>[c,''])):[];
-      const maxW=Math.min(Wd-24,330),pad=8,cw=30,chh=17,gap=2,perRow=Math.max(1,Math.floor((maxW-pad*2+gap)/(cw+gap)));
-      cx.font='700 13px Figtree,system-ui';let title=`${t.n} ${t.nm}`;while(title.length>8&&cx.measureText(title).width>maxW-pad*2)title=title.slice(0,-2);if(title!==`${t.n} ${t.nm}`)title+='…';
-      const sub=rk.length?`Coach order · ${rk.length} coaches · engine end first`:'Coach order: tap “Coach layout”';
-      const rows=Math.ceil(rk.length/perRow),bw=Math.min(maxW,Math.max(cx.measureText(title).width,(cx.font='12px Figtree,system-ui',cx.measureText(sub).width),rk.length?Math.min(rk.length,perRow)*(cw+gap)-gap:0)+pad*2),
-        bh=pad+16+15+(rows?rows*(chh+gap)+2:0)+pad-4;
-      const fits=(bx,by)=>bx>=6&&by>=6&&bx+bw<=Wd-6&&by+bh<=Ht-6;let bx,by,ok=false;
-      for(const side of[1,-1])for(const d of[24,60,110]){const cxp=an[0]+nx*side*(d+bw/2),cyp=an[1]+ny*side*(d+bh/2);bx=cxp-bw/2;by=cyp-bh/2;if(fits(bx,by)&&!hit(bx,by,bx+bw,by+bh)){ok=true;break}}
-      if(!ok){bx=Math.max(6,Math.min(Wd-bw-6,an[0]-bw/2));by=an[1]+20+bh<Ht-6?an[1]+20:Math.max(6,an[1]-20-bh)}
-      const ex=Math.max(bx,Math.min(bx+bw,an[0])),ey=Math.max(by,Math.min(by+bh,an[1]));
-      cx.beginPath();cx.moveTo(an[0],an[1]);cx.lineTo(ex,ey);cx.lineWidth=1.5;cx.strokeStyle=C.hi;cx.stroke();cx.beginPath();cx.arc(an[0],an[1],4,0,6.283);cx.fillStyle=C.hi;cx.fill();
-      cx.beginPath();cx.roundRect?cx.roundRect(bx,by,bw,bh,9):cx.rect(bx,by,bw,bh);cx.fillStyle=C.bg;cx.globalAlpha=.94;cx.fill();cx.globalAlpha=1;cx.lineWidth=1.5;cx.strokeStyle=C.hi;cx.stroke();
-      cx.textAlign='left';cx.textBaseline='alphabetic';cx.font='700 13px Figtree,system-ui';cx.fillStyle=C.hi;cx.fillText(title,bx+pad,by+pad+12);
-      cx.font='12px Figtree,system-ui';cx.fillStyle=C.mut||C.ink;cx.fillText(sub,bx+pad,by+pad+12+15);
       const CF={eng:['#444','#fff'],ac1:['#e8d7ff','#3a1670'],ac2:['#d7e6ff','#123c7a'],ac3:['#d6f3ea','#0d5240'],sl:['#fff1cc','#6b4a00'],gn:['#ececec','#333']};
-      cx.textAlign='center';cx.textBaseline='middle';cx.font='700 10px Figtree,system-ui';
-      rk.forEach(([c,k],j)=>{const r=Math.floor(j/perRow),q=j%perRow,x=bx+pad+q*(cw+gap),y=by+pad+12+15+6+r*(chh+gap);const f=CF[coachCls(c,k)]||CF.gn;
-        cx.fillStyle=f[0];cx.fillRect(x,y,cw,chh);cx.fillStyle=f[1];let lb=c;while(lb.length>2&&cx.measureText(lb).width>cw-3)lb=lb.slice(0,-1);cx.fillText(lb,x+cw/2,y+chh/2+.5)});
-      cx.textAlign='left';cx.textBaseline='alphabetic';placed.push([bx,by,bx+bw,by+bh]);CALLBOX=[bx,by,bx+bw,by+bh]}}
+      LABP=new Path2D();const LW=4;
+      // coach string
+      if(rk.length){let cw=26;const gap=2,hh=15;if(rk.length*(cw+gap)>tot*.92)cw=Math.max(14,tot*.92/rk.length-gap);
+        if(rk.length*(cw+gap)<=tot){const len=rk.length*(cw+gap)-gap;let d0=(tot-len)/2;const off=LW/2+3+hh/2;cx.font=`700 ${cw<20?8:10}px Figtree,system-ui`;cx.textAlign='center';cx.textBaseline='middle';
+          rk.forEach(([c,k],j)=>{const d=d0+j*(cw+gap)+cw/2,a=ang(d),q=at(d),nx=-Math.sin(a),ny=Math.cos(a),x=q[0]+nx*off,y=q[1]+ny*off,f=CF[coachCls(c,k)]||CF.gn;
+            cx.save();cx.translate(x,y);cx.rotate(a);cx.fillStyle=f[0];cx.fillRect(-cw/2,-hh/2,cw,hh);cx.lineWidth=.8;cx.strokeStyle='#0003';cx.strokeRect(-cw/2,-hh/2,cw,hh);cx.fillStyle=f[1];let lb=c;while(lb.length>1&&cx.measureText(lb).width>cw-2)lb=lb.slice(0,-1);cx.fillText(lb,0,.5);cx.restore();
+            const co=Math.cos(a),si=Math.sin(a),w2=cw/2+1,h2=hh/2+1;LABP.moveTo(x-co*w2+si*h2,y-si*w2-co*h2);LABP.lineTo(x+co*w2+si*h2,y+si*w2-co*h2);LABP.lineTo(x+co*w2-si*h2,y+si*w2+co*h2);LABP.lineTo(x-co*w2-si*h2,y-si*w2+co*h2);LABP.closePath();const e=Math.max(w2,h2);placed.push([x-e,y-e,x+e,y+e])})}}
+      // number and name, letter by letter so it follows curves
+      {let txt=`${t.n} · ${t.nm}`,fs=13;cx.font=`700 ${fs}px Figtree,system-ui`;while(txt.length>8&&cx.measureText(txt).width>tot*.95){if(fs>10){fs--;cx.font=`700 ${fs}px Figtree,system-ui`}else txt=txt.slice(0,-2)+'…'}
+        const W=cx.measureText(txt).width;if(W<=tot){let d=(tot-W)/2;const off=-(LW/2+3+fs*.6);cx.textAlign='center';cx.textBaseline='middle';cx.lineJoin='round';
+          for(const ch of txt){const w=cx.measureText(ch).width,dm=d+w/2,a=ang(dm),q=at(dm),x=q[0]-Math.sin(a)*off,y=q[1]+Math.cos(a)*off;
+            cx.save();cx.translate(x,y);cx.rotate(a);cx.lineWidth=3.5;cx.strokeStyle=C.bg;cx.strokeText(ch,0,0);cx.fillStyle=C.hi;cx.fillText(ch,0,0);cx.restore();LABP.rect(x-w/2-2,y-fs*.6-2,w+4,fs*1.2+4);placed.push([x-w/2-1,y-fs*.6,x+w/2+1,y+fs*.6]);d+=w}}}
+      cx.textAlign='left';cx.textBaseline='alphabetic'}}
   // train number and name along each visible active line, once zoomed in
-  if(HL.trains.length&&(V.k>homeK()*1.6||HL.trains.length<=15)){
+  if(HL.trains.length&&!HL.single&&(V.k>homeK()*1.6||HL.trains.length<=15)){
     // screen segments of every highlighted train, bucketed in a 64px grid
     const GS=64,grid=new Map(),SG=[];
     HL.trains.forEach((h,ti)=>{const t=h.t,a=HL.part?h.i:0,b=HL.part?h.j:t.k-1;
@@ -537,7 +540,7 @@ function refresh(k){if(k==='train'){if(curT)showTrain(curT);else{HL={trains:[],m
 $('rstyle').addEventListener('change',e=>setMode(e.target.value));
 $('rmode').addEventListener('click',()=>setMode(MODE==='curved'?'straight':'curved'));
 $('rstyle').value=MODE;$('rmode').textContent=MODE==='curved'?'Curve':'Line';
-$('pmin').addEventListener('click',()=>{const p=$('panel'),m=p.classList.toggle('min');$('pmin').textContent=m?'+':'−';$('pmin').setAttribute('aria-expanded',!m)});
+$('pmin').addEventListener('click',()=>{const p=$('panel'),m=p.classList.toggle('min');$('pmin').textContent=m?'+':'−';$('pmin').setAttribute('aria-expanded',!m);setTimeout(draw,50)});
 $('odbl').addEventListener('click',e=>{e.preventDefault();const d=$('sources');d.open=true;d.scrollIntoView({behavior:'smooth'})});
 
 // ---------- live weather (Open-Meteo, CC BY 4.0) ----------
@@ -602,7 +605,7 @@ let wLast=0;function wxFrame(ts){wRaf=0;if(!WX.wind||!WX.g||reduce.matches||docu
   const SP=.8;wx2.lineWidth=1.4;wx2.lineCap='round';wx2.strokeStyle=wxInk(.85);wx2.beginPath();
   for(const p of PT){if(isNaN(p.x)||++p.age>p.life){spawn(p);continue}const lon=p.x/K+68,lat=37.6-p.y,u=wxAt(WX.g.U,lon,lat),v=wxAt(WX.g.V,lon,lat);if(isNaN(u)){spawn(p);continue}
     const ax=sx(p.x),ay=sy(p.y);p.x+=u*SP/V.k;p.y-=v*SP/V.k;wx2.moveTo(ax,ay);wx2.lineTo(sx(p.x),sy(p.y))}
-  wx2.stroke();if(CALLBOX)wx2.clearRect(CALLBOX[0]-2,CALLBOX[1]-2,CALLBOX[2]-CALLBOX[0]+4,CALLBOX[3]-CALLBOX[1]+4);wRaf=requestAnimationFrame(wxFrame)}
+  wx2.stroke();if(LABP){wx2.globalCompositeOperation='destination-out';wx2.fill(LABP);wx2.globalCompositeOperation='source-over'}wRaf=requestAnimationFrame(wxFrame)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastV='';wxStart();if(wxOn()&&Date.now()-WX.t>WXTTL)wxLoad()}});
 reduce.addEventListener?.('change',()=>{wxStart();draw()});
 // data
@@ -631,12 +634,11 @@ let tipT=0;function wxTip(e,tap){if(!wxOn()||!WX.g)return false;const r=cv.getBo
 function wxUI(){$('wx-wind').setAttribute('aria-pressed',WX.wind);$('wx-temp').setAttribute('aria-pressed',WX.temp);$('wx-hum').setAttribute('aria-pressed',WX.hum);
   const box=$('wxinfo');if(!wxOn()){box.style.display='none';return}box.style.display='block';
   const when=WX.obs?new Date(WX.obs+'Z').toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';let h='';
-  if(FILL()&&WX.g){const r=RAMP[FILL()],a=WX.g[FILL()==='temp'?'T':'H'];let lo=1e9,hi=-1e9;for(const v of a)if(!isNaN(v)){lo=Math.min(lo,v);hi=Math.max(hi,v)}
-    const s0=r.s[0][0],s1=r.s[r.s.length-1][0];h+=`<b>${r.name}</b> now: ${Math.round(lo)}–${Math.round(hi)} ${r.u}<div class="ramp" style="background:linear-gradient(90deg,${r.s.map(([v,c])=>`${c} ${((v-s0)/(s1-s0)*100).toFixed(1)}%`).join(',')})"></div><div class="rl"><span>${s0}${r.u}</span><span>${s1}${r.u}</span></div>`}
-  if(WX.temp&&WX.hum&&WX.g){let lo=1e9,hi=-1e9;for(const v of WX.g.H)if(!isNaN(v)){lo=Math.min(lo,v);hi=Math.max(hi,v)}h+=`<div><b style="color:#6e28be">Humidity</b> dashed lines 20–80 %, now ${Math.round(lo)}–${Math.round(hi)} %</div>`}
-  if(WX.wind&&WX.g){let m=0;for(let k=0;k<WX.g.U.length;k++){const s=Math.hypot(WX.g.U[k],WX.g.V[k]);if(s>m)m=s}h+=`<div><b>Wind</b> at 10 m, up to ${Math.round(m*3.6)} km/h</div>`}
-  if(WX.busy)h+='<div>Loading live weather…</div>';if(WX.err)h+=`<div class="err">${esc(WX.err)}</div>`;
-  h+=`<div>${when?`Observed ${when} · `:''}<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</div><div class="hint">Tap the map for the weather there.</div>`;box.innerHTML=h}
+  if(FILL()&&WX.g){const r=RAMP[FILL()],s0=r.s[0][0],s1=r.s[r.s.length-1][0];h+=`<div class="rl" title="${r.name}"><span>${s0}</span><div class="ramp" style="background:linear-gradient(90deg,${r.s.map(([v,c])=>`${c} ${((v-s0)/(s1-s0)*100).toFixed(1)}%`).join(',')})"></div><span>${s1} ${r.u}</span></div>`}
+  const bits=[];if(WX.temp&&WX.hum&&WX.g)bits.push('<b style="color:#6e28be">┄</b> RH 20–80 %');
+  if(WX.wind&&WX.g){let m=0;for(let k=0;k<WX.g.U.length;k++){const s=Math.hypot(WX.g.U[k],WX.g.V[k]);if(s>m)m=s}bits.push(`wind ≤${Math.round(m*3.6)} km/h`)}
+  bits.push(`<a href="https://open-meteo.com/" target="_blank" rel="noopener" title="Weather data by Open-Meteo.com (CC BY 4.0)${when?', observed '+when:''}">Open-Meteo</a>`);
+  if(WX.busy)bits.unshift('loading…');h+=`<div>${bits.join(' · ')}</div>`;if(WX.err)h+=`<div class="err">${esc(WX.err)}</div>`;box.innerHTML=h}
 function wxSave(){try{localStorage.setItem('rail-wxon',JSON.stringify({v:2,wind:WX.wind,temp:WX.temp,hum:WX.hum}))}catch(e){}}
 function wxToggle(k){WX[k]=!WX[k];wxSave();wxUI();if(wxOn()&&(!WX.g||Date.now()-WX.t>WXTTL))wxLoad();wxStart();draw()}
 $('wx-wind').onclick=()=>wxToggle('wind');$('wx-temp').onclick=()=>wxToggle('temp');$('wx-hum').onclick=()=>wxToggle('hum');$('wx-re').onclick=()=>wxLoad(true);
