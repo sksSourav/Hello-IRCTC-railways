@@ -70,9 +70,12 @@ button,input,select{font:inherit;color:inherit}
 #pins{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;color:var(--mut)}
 #pins .pc{display:inline-flex;align-items:center;border-radius:99px;background:color-mix(in srgb,#d4007a 12%,var(--bg));border:1px solid color-mix(in srgb,#d4007a 40%,transparent);color:var(--ink);overflow:hidden}
 #pins .pc button{border:0;background:none;cursor:pointer;min-height:36px;padding:0 6px 0 12px;font-weight:600}
-#pins .pc button+button{padding:0 12px 0 6px;color:var(--mut);font-size:18px}
+#pins .pc button+button,#livelist .pc button+button{padding:0 12px 0 6px;color:var(--mut);font-size:18px}
+#livelist{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;color:var(--mut)}#livelist:empty{display:none}
+#livelist .pc{display:inline-flex;align-items:center;border-radius:99px;background:color-mix(in srgb,#ff8a00 14%,var(--bg));border:1px solid color-mix(in srgb,#ff8a00 45%,transparent);color:var(--ink);overflow:hidden}
+#livelist .pc button{border:0;background:none;cursor:pointer;min-height:36px;padding:0 6px 0 12px;font-weight:700;color:#d93a00}
 .pinb{display:inline-flex;align-items:center;gap:6px}
-.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--card);padding:5px;border-radius:12px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--card);padding:5px;border-radius:12px}
 .tabs button{min-height:34px;border:0;border-radius:9px;background:none;font-weight:600;cursor:pointer;color:var(--mut)}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0002}
 .pane{display:none;flex-direction:column;gap:8px}.pane.on{display:flex}
@@ -116,6 +119,10 @@ label{font-size:14px;font-weight:600;color:var(--mut);display:block;margin-botto
 .lcard .big{font-size:16px;font-weight:700}.lcard .late{color:#d93a00;font-weight:700}.lcard .ontime{color:var(--ok);font-weight:700}
 .lcard table{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}.lcard td{padding:4px 2px;border-top:1px solid var(--bd);vertical-align:top}.lcard td.r{text-align:right;white-space:nowrap}
 .lerr{color:var(--line);font-size:14px}
+.rake{display:flex;gap:3px;overflow-x:auto;padding:6px 0 4px;scrollbar-width:thin}.rake span{flex:none;min-width:34px;text-align:center;font-size:11px;font-weight:700;padding:5px 3px;border-radius:6px;border:1px solid var(--bd);background:var(--card)}
+.rake .ac1{background:#e8d7ff}.rake .ac2{background:#d7e6ff}.rake .ac3{background:#d6f3ea}.rake .sl{background:#fff1cc}.rake .gn{background:#eee}.rake .eng{background:#444;color:#fff}
+@media (prefers-color-scheme:dark){.rake .ac1,.rake .ac2,.rake .ac3,.rake .sl,.rake .gn{background:#2a313c}}
+.cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-top:6px}.cal div{border:1px solid var(--bd);border-radius:8px;padding:5px 7px;font-size:12px}.cal .ok{border-color:var(--ok)}.cal .wl{border-color:#d93a00}
 .ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .ctl select{min-height:40px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);padding:4px 10px;font-size:15px}
 </style>
@@ -123,12 +130,14 @@ label{font-size:14px;font-weight:600;color:var(--mut);display:block;margin-botto
   <div class="ph"><div><h1>Hello-IRCTC-railways</h1><p>11,112 trains · 8,148 stations</p></div><button id="pmin" aria-label="Collapse panel" aria-expanded="true">−</button></div>
 <div id="pbody">
   <div id="pins" aria-live="polite"></div>
+  <div id="livelist" class="pinsl" aria-live="polite"></div>
   <div class="ctl"><label for="rstyle" style="margin:0">Route lines</label>
     <select id="rstyle"><option value="curved">Curved</option><option value="straight">Straight lines</option></select></div>
   <div class="tabs" role="tablist">
     <button role="tab" id="t-train" aria-selected="true">Train</button>
     <button role="tab" id="t-station" aria-selected="false">Station</button>
     <button role="tab" id="t-journey" aria-selected="false">Journey</button>
+    <button role="tab" id="t-tickets" aria-selected="false">Tickets</button>
   </div>
 
   <div class="pane on" id="p-train">
@@ -158,10 +167,32 @@ label{font-size:14px;font-weight:600;color:var(--mut);display:block;margin-botto
     <div id="jOut"><p class="empty">Pick a start and an end station to find trains between them.</p></div>
   </div>
 
+  <div class="pane" id="p-tickets">
+    <div class="ac"><label for="pnrIn">PNR status</label><div class="ctl"><input class="in" id="pnrIn" inputmode="numeric" maxlength="10" placeholder="10-digit PNR" autocomplete="off" style="flex:1"><button class="btn" id="pnrBtn">Check</button></div></div>
+    <div id="pnrOut"></div>
+    <label style="margin-top:6px">Seats and fare</label>
+    <div class="row"><input class="in" id="tkTrain" placeholder="Train no." autocomplete="off"><input class="in" id="tkDate" type="date"></div>
+    <div class="row"><input class="in" id="tkFrom" placeholder="From code (NDLS)" autocomplete="off" style="text-transform:uppercase"><input class="in" id="tkTo" placeholder="To code (MMCT)" autocomplete="off" style="text-transform:uppercase"></div>
+    <div class="row"><select class="in" id="tkClass"><option>SL</option><option>3A</option><option>2A</option><option>1A</option><option>3E</option><option>CC</option><option>EC</option><option>2S</option><option>EA</option><option>FC</option></select>
+      <select class="in" id="tkQuota"><option value="GN">General</option><option value="TQ">Tatkal</option><option value="PT">Premium Tatkal</option><option value="LD">Ladies</option><option value="SS">Senior / lower berth</option></select></div>
+    <div class="ctl"><button class="btn" id="seatBtn">Seat availability</button><button class="btn" id="fareBtn">Fare</button></div>
+    <div id="tkOut"></div>
+    <p class="sum" style="font-size:13px">PNR, seats and fares are third-party booking data relayed by RailRadar; confirm on IRCTC before you pay. Everything fetched is saved on this device.</p>
+  </div>
+
   <details class="note" id="livecfg"><summary>Live running status (RailRadar)</summary>
     <p style="margin:6px 0">Live train position, delay and station boards come from <a href="https://railradar.in/docs/quickstart" target="_blank" rel="noopener">RailRadar</a>. It needs your own free API key (500 requests a month): sign in at <a href="https://railradar.in/developers" target="_blank" rel="noopener">railradar.in/developers</a>, add your mobile number, copy the key that starts with <code>rg_</code> and paste it here. The key stays on this device.</p>
     <div class="ctl"><input class="in" id="rrkey" placeholder="rg_…" autocomplete="off" spellcheck="false" style="flex:1"><button class="btn" id="rrsave">Save</button></div>
     <p class="sum" id="rrmsg" style="font-size:13px;margin-top:4px"></p>
+    <div class="ctl" style="margin-top:6px"><button class="btn" id="catbtn">Update train list from RailRadar</button></div>
+    <p class="sum" id="catmsg" style="font-size:13px;margin-top:4px">Adds trains newer than the 2017 timetable to the search and full train names (1 request).</p>
+  </details>
+  <details class="note" id="dbbox"><summary>Saved RailRadar data on this device</summary>
+    <p class="sum" id="dbmsg" style="font-size:13px;margin:6px 0"></p>
+    <div class="ctl"><button class="btn" id="dbExport">Download as JSON</button><button class="btn" id="dbClear">Delete saved data</button></div>
+  </details>
+  <details class="note" id="excbox"><summary>Cancelled and diverted today</summary>
+    <button class="btn" id="excbtn" style="margin-top:6px">Check now (RailRadar)</button><div id="excOut" style="margin-top:6px"></div>
   </details>
   <details class="note" id="sources"><summary>Data sources and licences</summary>
     <ul>
@@ -267,7 +298,7 @@ function render(){
     for(const{P,w}of NET){
       cx.lineWidth=lw*w*(V.k>60?1.4:1);cx.strokeStyle=dim?C.mut:C.line;cx.globalAlpha=dim?.13:.5;cx.lineCap='round';cx.lineJoin='round';cx.stroke(P)}cx.globalAlpha=1}
   cx.setTransform(dpr,0,0,dpr,0,0);
-  wxArrows();
+  wxArrows();wxContLabels();
   // state labels
   cx.font='600 11px Figtree,system-ui';cx.textAlign='center';cx.fillStyle=C.mut;cx.globalAlpha=.75;
   for(const st of G){const w=(st.bb[2]-st.bb[0])*V.k;if(w<70||w>Wd*3)continue;const x=sx(st.cx),y=sy(st.cy);if(x<0||x>Wd||y<0||y>Ht)continue;cx.fillText(st.n,x,y)}
@@ -294,9 +325,17 @@ function render(){
   for(const i of PINS){const s=S[i];if(!s||s.x==null)continue;const x=sx(s.x),y=sy(s.y);if(x<-20||x>Wd+20||y<-30||y>Ht+20)continue;
     cx.beginPath();cx.moveTo(x,y);cx.bezierCurveTo(x-3,y-6,x-8,y-10,x-8,y-15);cx.arc(x,y-15,8,Math.PI,0);cx.bezierCurveTo(x+8,y-10,x+3,y-6,x,y);cx.closePath();cx.fillStyle=PINC;cx.fill();cx.lineWidth=1.5;cx.strokeStyle=C.bg;cx.stroke();
     cx.beginPath();cx.arc(x,y-15,3,0,6.283);cx.fillStyle=C.bg;cx.fill()}
-  if(LIVEPOS&&HL.single){const x=sx(LIVEPOS.x),y=sy(LIVEPOS.y);cx.beginPath();cx.arc(x,y,11,0,6.283);cx.fillStyle='#ff8a00';cx.globalAlpha=.25;cx.fill();cx.globalAlpha=1;
-    cx.beginPath();cx.arc(x,y,6.5,0,6.283);cx.fillStyle='#ff8a00';cx.fill();cx.lineWidth=2.5;cx.strokeStyle=C.bg;cx.stroke();
-    cx.font='700 12px Figtree,system-ui';cx.lineWidth=3;cx.strokeText(LIVEPOS.label,x+12,y+4);cx.fillStyle='#d93a00';cx.fillText(LIVEPOS.label,x+12,y+4)}
+  if(HL.rr){const r=HL.rr;cx.beginPath();if(r.geo&&r.geo.length>3){cx.moveTo(sx(r.geo[0]),sy(r.geo[1]));for(let k=2;k<r.geo.length;k+=2)cx.lineTo(sx(r.geo[k]),sy(r.geo[k+1]))}
+    else{let pen=false;for(const st of r.stops){if(st.x==null)continue;pen?cx.lineTo(sx(st.x),sy(st.y)):cx.moveTo(sx(st.x),sy(st.y));pen=true}}
+    cx.lineWidth=4;cx.strokeStyle=C.hi;cx.lineJoin='round';cx.lineCap='round';cx.globalAlpha=.95;cx.stroke();cx.globalAlpha=1;
+    const step=Math.max(1,Math.ceil(r.stops.length/(V.k<60?8:V.k<150?20:60)));cx.font='700 12px Figtree,system-ui';
+    r.stops.forEach((st,j)=>{if(st.x==null)return;const x=sx(st.x),y=sy(st.y);cx.beginPath();cx.arc(x,y,3.5,0,6.283);cx.fillStyle=C.bg;cx.fill();cx.lineWidth=2;cx.strokeStyle=C.hi;cx.stroke();
+      if(j%step===0||j===r.stops.length-1){cx.lineWidth=3;cx.strokeStyle=C.bg;cx.strokeText(st.name,x+6,y-7);cx.fillStyle=C.ink;cx.fillText(st.name,x+6,y-7)}})}
+  for(const[n,c]of LIVE.tr){const q=c.pos;if(!q)continue;const x=sx(q.x),y=sy(q.y);if(x<-40||x>Wd+40||y<-40||y>Ht+40)continue;const sel=curT&&curT.n===n;
+    cx.beginPath();cx.arc(x,y,sel?12:9,0,6.283);cx.fillStyle='#ff8a00';cx.globalAlpha=.25;cx.fill();cx.globalAlpha=1;
+    cx.beginPath();cx.arc(x,y,sel?6.5:5,0,6.283);cx.fillStyle='#ff8a00';cx.fill();cx.lineWidth=2.5;cx.strokeStyle=C.bg;cx.stroke();
+    if(q.brg!=null){const a=(q.brg-90)*Math.PI/180;cx.beginPath();cx.moveTo(x+Math.cos(a)*13,y+Math.sin(a)*13);cx.lineTo(x+Math.cos(a+2.6)*8,y+Math.sin(a+2.6)*8);cx.lineTo(x+Math.cos(a-2.6)*8,y+Math.sin(a-2.6)*8);cx.closePath();cx.fillStyle='#d93a00';cx.fill()}
+    cx.font='700 12px Figtree,system-ui';cx.lineWidth=3;cx.strokeStyle=C.bg;cx.strokeText(q.label,x+12,y+4);cx.fillStyle='#d93a00';cx.fillText(q.label,x+12,y+4)}
   const placed=[];
   const hit=(x0,y0,x1,y1)=>{for(const q of placed)if(x0<q[2]&&x1>q[0]&&y0<q[3]&&y1>q[1])return true;return false};
   // train number and name along each visible active line, once zoomed in
@@ -390,10 +429,10 @@ function findSt(q){if(!q)return[];const u=q.toUpperCase(),l=q.toLowerCase();cons
 const stLab=s=>`<span>${esc(s.n)} <small>${esc(s.c)}</small></span><small>${nOf(s)} trains</small>`;
 function findTr(q){if(!q)return[];const l=q.toLowerCase(),d=q.replace(/\D/g,'');const a=[],b=[];for(const t of T){if(d&&t.n.includes(d)&&/^\d/.test(q))(t.n.startsWith(d)||t.n.replace(/^0+/,'').startsWith(d)?a:b).push(t);else if(!/^\d+$/.test(q)&&t.nm.toLowerCase().includes(l))b.push(t);if(a.length>40)break}return a.concat(b).slice(0,12)}
 const trEnds=t=>`${S[t.f[0]].n} → ${S[t.f[(t.k-1)*4]].n}`;
-const trLab=t=>`<span><b>${esc(t.n)}</b> ${esc(t.nm)}</span><small>${esc(trEnds(t))}</small>`;
+const trLab=t=>t.rrOnly?`<span><b>${esc(t.n)}</b> ${esc(t.nm)}</span><small>${esc(t.src)} → ${esc(t.dst)} · RailRadar</small>`:`<span><b>${esc(t.n)}</b> ${esc(t.nm)}</span><small>${esc(trEnds(t))}</small>`;
 
 // ---------- tabs ----------
-const tabs=['train','station','journey'];
+const tabs=['train','station','journey','tickets'];
 function tab(n){for(const k of tabs){$('t-'+k).setAttribute('aria-selected',k===n);$('p-'+k).classList.toggle('on',k===n)}try{localStorage.setItem('rail-tab',n)}catch(e){}}
 for(const k of tabs)$('t-'+k).onclick=()=>{tab(k);refresh(k)};
 const card=(t,body)=>`<button class="tr" data-t="${t.i}"><div class="t"><span class="n">${esc(t.n)}</span><span class="nm">${esc(t.nm)}</span></div>${body}</button>`;
@@ -411,7 +450,7 @@ function showTrain(t){curT=t;const k=t.k,last=(k-1);$('trainIn').value=`${t.n} $
    <p class="sum" style="margin-top:8px">Tap a stop to see every train at that station.</p>`;
   $('trainOut').insertAdjacentHTML('afterbegin',`<div class="live" id="trLive">${liveTrHTML(t)}</div>`);
   HL={trains:[{t}],marks:[],single:true};fitStations([...Array(k)].map((_,j)=>S[t.f[j*4]]));draw()}
-ac($('trainIn'),findTr,trLab,t=>{showTrain(t)});
+ac($('trainIn'),q=>findTrAll(q),trLab,t=>{t.rrOnly?showRR(t):showTrain(t)});
 $('trainOut').addEventListener('click',e=>{const li=e.target.closest('li[data-s]');if(li)pickStation(+li.dataset.s)});
 
 // ---------- Station ----------
@@ -454,7 +493,7 @@ function journey(){const out=$('jOut');
   const so=$('jsort').value;res.sort(so==='dur'?(p,q)=>p.dur-q.dur:so==='near'?(p,q)=>p.sc-q.sc||p.dep-q.dep:(p,q)=>p.dep-q.dep);
   const direct=res.filter(x=>x.sc===0).length,A=S[jA],B=S[jB];
   const tag=(si,d)=>si===jA||si===jB?'':` <span class="chip">${Math.round(d)} km away</span>`;
-  out.innerHTML=`<p class="sum"><b>${res.length}</b> trains found${r?`, <b>${direct}</b> direct between the exact stations`:''}. ${A.x!=null&&B.x!=null?`${esc(A.n)} → ${esc(B.n)} is ~${Math.round(hk(A,B))} km straight-line.`:''}</p>
+  out.innerHTML=`<div class="live"><button class="btn lbtn" id="jLiveBtn"><span class="dot"></span>Live trains today (RailRadar)</button><div id="jLive"></div></div><p class="sum"><b>${res.length}</b> trains found${r?`, <b>${direct}</b> direct between the exact stations`:''}. ${A.x!=null&&B.x!=null?`${esc(A.n)} → ${esc(B.n)} is ~${Math.round(hk(A,B))} km straight-line.`:''}</p>
   <div class="list" style="margin-top:8px">${res.length?res.slice(0,jShow).map(x=>{const t=x.t,f=S[t.f[x.i*4]],g=S[t.f[x.j*4]];
     return card(t,`<div class="tm"><span><b>${fm(x.dep)}</b> ${esc(f.n)}${tag(f.i,x.da)}</span><span>→ <b>${fm(t.f[x.j*4+1])}</b> ${esc(g.n)}${tag(g.i,x.db)}</span></div>
      <div class="sub">${dur(x.dur)} · ${x.km} km · ${x.j-x.i-1} stops between · full run ${esc(trEnds(t))}</div>`)}).join('')+(res.length>jShow?`<button class="btn more" id="jmore">Show more (${res.length-jShow} left)</button>`:''):`<p class="empty">No trains found. Try a wider radius or bigger stations nearby.</p>`}</div>`;
@@ -482,20 +521,39 @@ const WXKEY='rail-wx',WXTTL=30*60e3,WXUP=8;
 const RAMP={temp:{u:'°C',name:'Temperature',s:[[-10,'#5e3c99'],[0,'#3b6fd8'],[10,'#2fb5d6'],[18,'#43c26b'],[24,'#e6d23a'],[30,'#f08c2a'],[36,'#e0412b'],[44,'#8f1027']]},
   hum:{u:'%',name:'Humidity',s:[[0,'#a5651e'],[25,'#e1b85a'],[50,'#9ed36a'],[70,'#33b38c'],[85,'#2a86c8'],[100,'#2b3f9e']]}};
 for(const r of Object.values(RAMP))r.rgb=r.s.map(([v,h])=>[v,parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]);
-const WX={wind:true,field:null,g:null,t:0,obs:'',busy:false,err:'',img:{}};
-try{const o=JSON.parse(localStorage.getItem('rail-wxon')||'null');if(o){WX.wind=!!o.wind;WX.field=RAMP[o.field]?o.field:null}}catch(e){}
+const WX={wind:true,temp:true,hum:true,g:null,t:0,obs:'',busy:false,err:'',img:{},cont:null};
+try{const o=JSON.parse(localStorage.getItem('rail-wxon')||'null');if(o&&o.v===2){WX.wind=!!o.wind;WX.temp=!!o.temp;WX.hum=!!o.hum}}catch(e){}
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-const wxOn=()=>WX.wind||!!WX.field;
+const wxOn=()=>WX.wind||WX.temp||WX.hum;
+// temperature is the colour fill; humidity is the fill when shown alone, otherwise blue contour lines over the temperature
+const FILL=()=>WX.temp?'temp':WX.hum?'hum':null;
 function wxAt(a,lon,lat){const fx=(lon-WG.lo0)/WG.st,fy=(lat-WG.la0)/WG.st;if(!(fx>=0&&fy>=0&&fx<=WG.nc-1&&fy<=WG.nr-1))return NaN;
   const i=Math.min(WG.nc-2,fx|0),j=Math.min(WG.nr-2,fy|0),tx=fx-i,ty=fy-j,k=j*WG.nc+i;
   return(a[k]*(1-tx)+a[k+1]*tx)*(1-ty)+(a[k+WG.nc]*(1-tx)+a[k+WG.nc+1]*tx)*ty}
 function rampRGB(r,v){const s=r.rgb;if(v<=s[0][0])return s[0];for(let i=1;i<s.length;i++)if(v<=s[i][0]){const a=s[i-1],b=s[i],t=(v-a[0])/(b[0]-a[0]);return[v,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,a[3]+(b[3]-a[3])*t]}return s[s.length-1]}
 function wxImg(f){if(WX.img[f])return WX.img[f];const a=WX.g[f==='temp'?'T':'H'],r=RAMP[f],w=(WG.nc-1)*WXUP+1,h=(WG.nr-1)*WXUP+1;
-  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),d=x.createImageData(w,h);
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true}),d=x.createImageData(w,h);
   for(let py=0;py<h;py++){const lat=WG.la1-py/WXUP*WG.st;for(let px=0;px<w;px++){const v=wxAt(a,WG.lo0+px/WXUP*WG.st,lat),o=(py*w+px)*4;if(isNaN(v))continue;const q=rampRGB(r,v);d.data[o]=q[1];d.data[o+1]=q[2];d.data[o+2]=q[3];d.data[o+3]=255}}
   x.putImageData(d,0,0);return WX.img[f]=c}
-function wxField(){if(!WX.field||!WX.g)return;const im=wxImg(WX.field),x0=PX(WG.lo0),x1=PX(WG.lo1),y0=PY(WG.la1),y1=PY(WG.la0),dx=(x1-x0)/(im.width-1),dy=(y1-y0)/(im.height-1);
-  cx.save();cx.globalAlpha=.55;cx.imageSmoothingEnabled=true;cx.drawImage(im,x0-dx/2,y0-dy/2,dx*im.width,dy*im.height);cx.restore()}
+function wxField(){if(!FILL()||!WX.g)return;const im=wxImg(FILL()),x0=PX(WG.lo0),x1=PX(WG.lo1),y0=PY(WG.la1),y1=PY(WG.la0),dx=(x1-x0)/(im.width-1),dy=(y1-y0)/(im.height-1);
+  cx.save();cx.globalAlpha=.55;cx.imageSmoothingEnabled=true;cx.drawImage(im,x0-dx/2,y0-dy/2,dx*im.width,dy*im.height);cx.restore();if(WX.temp&&WX.hum)wxContours()}
+
+// humidity contour lines (marching squares on a 0.5° resampling of the grid), cached per data set
+const HLEV=[20,40,60,80];
+function wxCont(){if(WX.cont)return WX.cont;const st=.5,nc=Math.round((WG.lo1-WG.lo0)/st)+1,nr=Math.round((WG.la1-WG.la0)/st)+1,v=new Float32Array(nc*nr);
+  for(let j=0;j<nr;j++)for(let i=0;i<nc;i++)v[j*nc+i]=wxAt(WX.g.H,WG.lo0+i*st,WG.la0+j*st);
+  const out=HLEV.map(L=>{const seg=[];const X=i=>PX(WG.lo0+i*st),Y=j=>PY(WG.la0+j*st);
+    for(let j=0;j<nr-1;j++)for(let i=0;i<nc-1;i++){const a=v[j*nc+i],b=v[j*nc+i+1],c=v[(j+1)*nc+i+1],d=v[(j+1)*nc+i];if(isNaN(a+b+c+d))continue;
+      const pts=[];const ed=(p,q,x0,y0,x1,y1)=>{if((p<L)!==(q<L)){const t=(L-p)/(q-p);pts.push(X(x0+(x1-x0)*t),Y(y0+(y1-y0)*t))}};
+      ed(a,b,i,j,i+1,j);ed(b,c,i+1,j,i+1,j+1);ed(d,c,i,j+1,i+1,j+1);ed(a,d,i,j,i,j+1);
+      if(pts.length===4)seg.push(...pts);else if(pts.length===8){seg.push(pts[0],pts[1],pts[2],pts[3],pts[4],pts[5],pts[6],pts[7])}}
+    return{L,seg:new Float32Array(seg)}});
+  return WX.cont=out}
+function wxContours(){const lw=1/V.k;for(const{L,seg}of wxCont()){cx.beginPath();for(let k=0;k<seg.length;k+=4){cx.moveTo(seg[k],seg[k+1]);cx.lineTo(seg[k+2],seg[k+3])}
+  cx.strokeStyle=`rgba(${L>=60?'110,40,190':'150,80,210'},${.5+L/250})`;cx.lineWidth=lw*(0.9+L/50);cx.setLineDash([lw*7,lw*4]);cx.stroke()}cx.setLineDash([])}
+function wxContLabels(){if(!(WX.temp&&WX.hum)||!WX.g)return;cx.font='700 10px Figtree,system-ui';cx.textAlign='center';cx.textBaseline='middle';cx.lineWidth=3;
+  for(const{L,seg}of wxCont()){let last=-1e9;for(let k=0;k<seg.length;k+=4){const x=sx(seg[k]),y=sy(seg[k+1]);if(x<20||x>Wd-20||y<20||y>Ht-20)continue;if(k-last<4*70)continue;last=k;
+    cx.strokeStyle=C.bg;cx.strokeText(L+'%',x,y);cx.fillStyle='#6e28be';cx.fillText(L+'%',x,y)}}cx.textAlign='left';cx.textBaseline='alphabetic'}
 const dark=()=>{const m=/(\d+),\s*(\d+),\s*(\d+)/.exec(C.bg||'');return m?(+m[1]+ +m[2]+ +m[3])<300:false};
 const wxInk=a=>dark()?`rgba(255,255,255,${a})`:`rgba(18,28,58,${a})`;
 // static arrows when the user prefers reduced motion
@@ -521,7 +579,7 @@ let wLast=0;function wxFrame(ts){wRaf=0;if(!WX.wind||!WX.g||reduce.matches||docu
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastV='';wxStart();if(wxOn()&&Date.now()-WX.t>WXTTL)wxLoad()}});
 reduce.addEventListener?.('change',()=>{wxStart();draw()});
 // data
-function wxSet(c){const f=a=>Float32Array.from(a,v=>v==null?NaN:v);WX.g={T:f(c.T),H:f(c.H),U:f(c.U),V:f(c.V)};WX.t=c.t;WX.obs=c.obs;WX.img={};lastV='';draw();wxStart()}
+function wxSet(c){const f=a=>Float32Array.from(a,v=>v==null?NaN:v);WX.g={T:f(c.T),H:f(c.H),U:f(c.U),V:f(c.V)};WX.t=c.t;WX.obs=c.obs;WX.img={};WX.cont=null;lastV='';draw();wxStart()}
 async function wxLoad(force){if(WX.busy)return;
   if(!force){try{const c=JSON.parse(localStorage.getItem(WXKEY)||'null');if(c&&c.v===1&&Date.now()-c.t<WXTTL){wxSet(c);wxUI();return}}catch(e){}}
   WX.busy=true;WX.err='';wxUI();
@@ -543,16 +601,17 @@ function wxHere(lon,lat){if(!WX.g)return'';const t=wxAt(WX.g.T,lon,lat),h=wxAt(W
 let tipT=0;function wxTip(e,tap){if(!wxOn()||!WX.g)return false;const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,lon=((mx-V.ox)/V.k)/K+68,lat=37.6-(my-V.oy)/V.k;
   const txt=wxHere(lon,lat);if(!txt)return false;const tip=$('tip');tip.textContent=txt;tip.style.display='block';tip.style.left=Math.max(4,Math.min(mx+12,r.width-tip.offsetWidth-4))+'px';tip.style.top=(my+12)+'px';
   clearTimeout(tipT);if(tap)tipT=setTimeout(()=>tip.style.display='none',3500);return true}
-function wxUI(){$('wx-wind').setAttribute('aria-pressed',WX.wind);$('wx-temp').setAttribute('aria-pressed',WX.field==='temp');$('wx-hum').setAttribute('aria-pressed',WX.field==='hum');
+function wxUI(){$('wx-wind').setAttribute('aria-pressed',WX.wind);$('wx-temp').setAttribute('aria-pressed',WX.temp);$('wx-hum').setAttribute('aria-pressed',WX.hum);
   const box=$('wxinfo');if(!wxOn()){box.style.display='none';return}box.style.display='block';
   const when=WX.obs?new Date(WX.obs+'Z').toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';let h='';
-  if(WX.field&&WX.g){const r=RAMP[WX.field],a=WX.g[WX.field==='temp'?'T':'H'];let lo=1e9,hi=-1e9;for(const v of a)if(!isNaN(v)){lo=Math.min(lo,v);hi=Math.max(hi,v)}
+  if(FILL()&&WX.g){const r=RAMP[FILL()],a=WX.g[FILL()==='temp'?'T':'H'];let lo=1e9,hi=-1e9;for(const v of a)if(!isNaN(v)){lo=Math.min(lo,v);hi=Math.max(hi,v)}
     const s0=r.s[0][0],s1=r.s[r.s.length-1][0];h+=`<b>${r.name}</b> now: ${Math.round(lo)}–${Math.round(hi)} ${r.u}<div class="ramp" style="background:linear-gradient(90deg,${r.s.map(([v,c])=>`${c} ${((v-s0)/(s1-s0)*100).toFixed(1)}%`).join(',')})"></div><div class="rl"><span>${s0}${r.u}</span><span>${s1}${r.u}</span></div>`}
+  if(WX.temp&&WX.hum&&WX.g){let lo=1e9,hi=-1e9;for(const v of WX.g.H)if(!isNaN(v)){lo=Math.min(lo,v);hi=Math.max(hi,v)}h+=`<div><b style="color:#6e28be">Humidity</b> dashed lines 20–80 %, now ${Math.round(lo)}–${Math.round(hi)} %</div>`}
   if(WX.wind&&WX.g){let m=0;for(let k=0;k<WX.g.U.length;k++){const s=Math.hypot(WX.g.U[k],WX.g.V[k]);if(s>m)m=s}h+=`<div><b>Wind</b> at 10 m, up to ${Math.round(m*3.6)} km/h</div>`}
   if(WX.busy)h+='<div>Loading live weather…</div>';if(WX.err)h+=`<div class="err">${esc(WX.err)}</div>`;
   h+=`<div>${when?`Observed ${when} · `:''}<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</div><div class="hint">Tap the map for the weather there.</div>`;box.innerHTML=h}
-function wxSave(){try{localStorage.setItem('rail-wxon',JSON.stringify({wind:WX.wind,field:WX.field}))}catch(e){}}
-function wxToggle(k){if(k==='wind')WX.wind=!WX.wind;else WX.field=WX.field===k?null:k;wxSave();wxUI();if(wxOn()&&(!WX.g||Date.now()-WX.t>WXTTL))wxLoad();wxStart();draw()}
+function wxSave(){try{localStorage.setItem('rail-wxon',JSON.stringify({v:2,wind:WX.wind,temp:WX.temp,hum:WX.hum}))}catch(e){}}
+function wxToggle(k){WX[k]=!WX[k];wxSave();wxUI();if(wxOn()&&(!WX.g||Date.now()-WX.t>WXTTL))wxLoad();wxStart();draw()}
 $('wx-wind').onclick=()=>wxToggle('wind');$('wx-temp').onclick=()=>wxToggle('temp');$('wx-hum').onclick=()=>wxToggle('hum');$('wx-re').onclick=()=>wxLoad(true);
 wxUI();if(wxOn())wxLoad();
 
@@ -567,44 +626,181 @@ async function rr(path){const k=rrKey();if(!k)throw Object.assign(new Error('nok
   const r=await fetch(RR+path,{headers:{Authorization:'Bearer '+k}});let j=null;try{j=await r.json()}catch(e){}
   if(!r.ok||!j||j.success===false){const c=j&&j.error&&j.error.code,m=j&&j.error&&j.error.message;
     throw new Error(c==='UNAUTHORIZED'?'The API key was not accepted. Check it under "Live running status" below.':c==='TOO_MANY_REQUESTS'?'RailRadar limit reached (30 a minute, 500 a month on the free key). Try again later.':c==='TRAIN_NOT_RUNNING'?'This train does not run today.':c==='TRAIN_NOT_FOUND'?'RailRadar does not know this train number.':c==='STATION_NOT_FOUND'?'RailRadar does not know this station code.':(m||('HTTP '+r.status)))}
-  const left=r.headers.get('X-RateLimit-Remaining-Month');if(left!=null)try{localStorage.setItem('rail-rr-left',left)}catch(e){}
+  const left=r.headers.get('X-RateLimit-Remaining-Month');if(left!=null){try{localStorage.setItem('rail-rr-left',left)}catch(e){}setTimeout(rrUI,0)}
   return j.data}
 const noKey='<p class="sum" style="font-size:14px">Add your free RailRadar key under <a href="#livecfg" class="tolivecfg">Live running status</a> at the bottom of this panel to see live data.</p>';
 function liveTrHTML(t){const c=LIVE.tr.get(t.n);LIVEPOS=c&&c.pos||null;
-  return`<button class="btn lbtn" data-live="tr"><span class="dot"></span>${c?'Refresh live status':'Live running status'}</button>${c?c.html:''}`}
-function liveStHTML(s){const c=LIVE.st.get(s.c);return`<button class="btn lbtn" data-live="st"><span class="dot"></span>${c?'Refresh live board':'Live arrivals and departures'}</button>${c?c.html:''}`}
+  return`<div class="ctl"><button class="btn lbtn" data-live="tr"><span class="dot"></span>${c?'Refresh live status':'Live running status'}</button>${t.rrOnly?'':`<button class="btn" data-live="rr">Today's route (RailRadar)</button>`}<button class="btn" data-live="coach">Coach layout</button><button class="btn" data-live="hist">Delay history</button><button class="btn" data-live="tk">Seats / fare</button></div><div id="trExtra"></div>${c?c.html:''}`}
+function liveStHTML(s){const c=LIVE.st.get(s.c);return`<div class="ctl"><button class="btn lbtn" data-live="st"><span class="dot"></span>${c?'Refresh live board':'Live arrivals and departures'}</button><button class="btn" data-live="sttt">Current timetable (RailRadar)</button></div>${c?c.html:''}`}
 function stIdx(code){const i=CODE[String(code||'').toUpperCase()];return i==null?null:i}
 async function liveTrain(t){const box=$('trLive');if(!box)return;box.querySelector('.lbtn').disabled=true;box.insertAdjacentHTML('beforeend','<p class="sum" data-tmp>Asking RailRadar…</p>');
   let html,pos=null;
-  try{const d=await rr(`/trains/${encodeURIComponent(t.n.replace(/^0+(?=\d{5})/,''))}/live?includeCoordinates=true`),cl=d.currentLocation||{},rt=d.route||[];
+  try{const d=await rr(`/trains/${encodeURIComponent(t.n.replace(/^0+(?=\d{5})/,''))}/live?includeCoordinates=true&geometry=true&format=polyline`);{const sv={...d};delete sv.geometry;dbPut('live',t.n,sv);for(const r of d.route||[])if(r.lat!=null)dbApplyStation(r.stationCode,r.stationName,r.lat,r.lng)}const _d=d,cl=d.currentLocation||{},rt=d.route||[];
     const here=cl.stationName||cl.stationCode||'',st=String(cl.status||d.status||'').replace(/-/g,' ');
     const dl=cl.delayMinutes??d.delayMinutes;
     // position: current station, or along the hop to the next stop when the train is between stations
     const co=cl.coordinates;const a=stIdx(cl.stationCode);if(co&&co.lat!=null){pos={x:PX(co.lng),y:PY(co.lat)}}else if(a!=null&&S[a].x!=null){pos={x:S[a].x,y:S[a].y};const nx=rt.find(r=>r.sequence>(cl.sequence??-1));const b=nx&&stIdx(nx.stationCode),p=cl.segmentProgress;
       if(b!=null&&S[b].x!=null&&p>0&&p<1&&cl.status!=='at-station'){pos={x:S[a].x+(S[b].x-S[a].x)*p,y:S[a].y+(S[b].y-S[a].y)*p}}}
-    if(pos)pos.label=`${t.n} · ${dl>0?'+'+dl+' min':'live'}`;
+    if(pos){pos.label=`${t.n} · ${dl>0?'+'+dl+' min':dl<0?dl+' min':'on time'}`;if(cl.bearingDegrees!=null)pos.brg=cl.bearingDegrees}
+    const gp=d.geometry&&d.geometry.encodedPolyline;if(gp)RRGEO.set(t.n,poly(gp));
     const rows=rt.filter(r=>r.isHalt).map(r=>{const past=r.sequence<=(cl.sequence??0),act=r.actualArrival||r.actualDeparture,dly=r.actualDeparture?r.delayDeparture:r.delayArrival;
       return`<tr${past?' style="color:var(--mut)"':''}><td>${esc(r.stationName||r.stationCode)}${r.platform?` <span class="chip">PF ${esc(r.platform)}</span>`:''}</td><td class="r">${act?(past?'':'exp ')+tIST(act):tIST(r.scheduledArrival||r.scheduledDeparture)}${dly>0?` <span class="late">+${dly}</span>`:dly<0?` <span class="ontime">${dly}</span>`:''}</td></tr>`}).join('');
     html=`<div class="lcard"><div class="big">${esc(st||'live')}${here?` · ${esc(here)}`:''}</div><div>${delayTxt(dl)}${cl.speedKmh?` · ${Math.round(cl.speedKmh)} km/h`:''}${d.nextHalt?` · next ${esc(d.nextHalt.stationName||d.nextHalt.stationCode)}`:''}</div>
       <div class="sub" style="color:var(--mut);font-size:13px">Updated ${esc(ago(d.lastUpdatedAt)||tIST(d.lastUpdatedAt))}${d.trackingMode?` · ${esc(d.trackingMode)}`:''} · RailRadar</div>${rows?`<table>${rows}</table>`:''}</div>`;
-    LIVE.tr.set(t.n,{html,pos})}
+    LIVE.tr.set(t.n,{html,pos,t:Date.now(),tr:t});liveList()}
   catch(e){html=e.nokey?noKey:`<p class="lerr">${esc(e.message)}</p>`}
-  if(curT===t){LIVEPOS=pos||(LIVE.tr.get(t.n)||{}).pos||null;box.innerHTML=liveTrHTML(t).replace(/(<\/button>)[\s\S]*$/,'$1')+html;draw()}}
+  if(curT===t){box.innerHTML=liveTrHTML(t).replace(/(<\/div>)[\s\S]*$/,'$1')+html;if(HL.rr&&RRGEO.has(t.n))HL.rr.geo=RRGEO.get(t.n);draw()}}
 async function liveStation(si){const s=S[si],box=$('stLive');if(!box)return;box.querySelector('.lbtn').disabled=true;box.insertAdjacentHTML('beforeend','<p class="sum" data-tmp>Asking RailRadar…</p>');
   let html;
-  try{const d=await rr(`/stations/${encodeURIComponent(s.c)}/live?hours=4`),ek=x=>String(x.live&&(x.live.expectedDepartureTime||x.live.expectedArrivalTime)||'~'),L=(d.trains||[]).slice().sort((p,q)=>ek(p).localeCompare(ek(q)));
+  try{const d=await rr(`/stations/${encodeURIComponent(s.c)}/live?hours=4`);dbPut('board',s.c,d);if(d.station){dbPut('station',d.station.code,d.station);dbApplyStation(d.station.code,d.station.name,d.station.lat,d.station.lng)}const _x=0,ek=x=>String(x.live&&(x.live.expectedDepartureTime||x.live.expectedArrivalTime)||'~'),L=(d.trains||[]).slice().sort((p,q)=>ek(p).localeCompare(ek(q)));
     const lab={'at-station':'At station','upcoming':'Coming','not-started':'Not started','departed':'Departed','cancelled':'Cancelled','scheduled':'Scheduled'};
     const rows=L.slice(0,60).map(x=>{const tr=x.train||{},sp=x.stop||{},lv=x.live||{};const known=T.find(o=>o.n===String(tr.number));
       return`<tr${known?` data-tn="${known.i}" style="cursor:pointer"`:''}><td><b>${esc(tr.number||'')}</b> ${esc(tr.name||'')}<br><span style="color:var(--mut)">${esc(lab[lv.type]||lv.type||'')}${sp.platform?` · PF ${esc(sp.platform)}`:''}</span></td><td class="r">${lv.expectedArrivalTime?'arr '+tIST(lv.expectedArrivalTime)+'<br>':''}${lv.expectedDepartureTime?'dep '+tIST(lv.expectedDepartureTime):''}<br>${lv.type==='cancelled'?'<span class="late">cancelled</span>':delayTxt(lv.delayMinutes)}</td></tr>`}).join('');
     html=`<div class="lcard"><div class="big">Live board · next 4 hours</div><div class="sub" style="color:var(--mut);font-size:13px">${d.count??L.length} trains · times in IST · RailRadar</div>${rows?`<table>${rows}</table>`:'<p class="sum">No trains in this window.</p>'}</div>`;
     LIVE.st.set(s.c,{html})}
   catch(e){html=e.nokey?noKey:`<p class="lerr">${esc(e.message)}</p>`}
-  if(curS===si)box.innerHTML=liveStHTML(s).replace(/(<\/button>)[\s\S]*$/,'$1')+html}
-$('trainOut').addEventListener('click',e=>{if(e.target.closest('[data-live="tr"]')&&curT){e.stopPropagation();liveTrain(curT)}});
-$('stOut').addEventListener('click',e=>{if(e.target.closest('[data-live="st"]')&&curS!=null){e.stopPropagation();liveStation(curS);return}const r=e.target.closest('tr[data-tn]');if(r){e.stopPropagation();tab('train');showTrain(T[+r.dataset.tn])}},true);
+  if(curS===si)box.innerHTML=liveStHTML(s).replace(/(<\/div>)[\s\S]*$/,'$1')+html}
+$('trainOut').addEventListener('click',e=>{if(e.target.closest('[data-live="tr"]')&&curT){e.stopPropagation();liveTrain(curT)}else if(e.target.closest('[data-live="rr"]')&&curT){e.stopPropagation();showRR(curT)}else if(e.target.closest('[data-local]')&&curT){e.stopPropagation();showTrain(curT)}else if(e.target.closest('[data-live="coach"]')&&curT){e.stopPropagation();coaches(curT)}else if(e.target.closest('[data-live="hist"]')&&curT){e.stopPropagation();history(curT)}else if(e.target.closest('[data-live="tk"]')&&curT){e.stopPropagation();toTickets(curT)}});
+$('stOut').addEventListener('click',e=>{if(e.target.closest('[data-live="st"]')&&curS!=null){e.stopPropagation();liveStation(curS);return}if(e.target.closest('[data-live="sttt"]')&&curS!=null){e.stopPropagation();stTimetable(curS);return}const r=e.target.closest('tr[data-tn]');if(r){e.stopPropagation();tab('train');showTrain(T[+r.dataset.tn])}},true);
 $('panel').addEventListener('click',e=>{if(e.target.closest('.tolivecfg')){e.preventDefault();const d=$('livecfg');d.open=true;d.scrollIntoView({behavior:'smooth'});$('rrkey').focus()}});
 function rrUI(){const k=rrKey();$('rrkey').value=k;let left='';try{left=localStorage.getItem('rail-rr-left')||''}catch(e){}$('rrmsg').textContent=k?`Key saved on this device${left?` · ${left} requests left this month`:''}.`:'No key yet: live buttons will ask for one.'}
 $('rrsave').onclick=()=>{const v=$('rrkey').value.trim();try{v?localStorage.setItem('rail-rr-key',v):localStorage.removeItem('rail-rr-key')}catch(e){}rrUI()};rrUI();
+
+// ---------- RailRadar: current trains, today's routes and track, journeys, disruptions ----------
+const RRGEO=new Map();
+function poly(str){const out=[];let i=0,lat=0,lng=0;while(i<str.length){for(const w of[0,1]){let b,sh=0,r=0;do{b=str.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);const d=r&1?~(r>>1):r>>1;if(w)lng+=d;else lat+=d}out.push(PX(lng/1e5),PY(lat/1e5))}return new Float32Array(out)}
+const istDate=()=>new Date(Date.now()+330*60000).toISOString().slice(0,10);
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+// catalogue: every train RailRadar knows (one request, cached): full names, and trains newer than the 2017 timetable become searchable
+let RRCAT=null;
+function catApply(txt){const m=new Map();for(const line of txt.split('\n')){const[n,nm,src,dst]=line.split('|');if(n&&nm)m.set(n,{nm,src,dst})}
+  const byN=new Map(T.map(t=>[t.n,t]));let named=0;for(const[n,v]of m){const t=byN.get(n);if(t){if(!t.nm0)t.nm0=t.nm;t.nm=v.nm;named++}}
+  RRCAT={m,byN,named};const e=$('catmsg');if(e)e.textContent=`${m.size.toLocaleString('en-IN')} trains from RailRadar: ${named.toLocaleString('en-IN')} matched with full names, ${(m.size-named).toLocaleString('en-IN')} new ones are searchable.`}
+async function catLoad(){const b=$('catbtn');b.disabled=true;$('catmsg').textContent='Downloading the train list…';
+  try{const d=await rr('/lookup/trains/compressed');const txt=typeof d==='string'?d:(d&&d.data)||'';await dbPut('catalogue','trains',{t:Date.now(),txt});catApply(txt);if(curT)showTrain(curT)}
+  catch(e){$('catmsg').textContent=e.nokey?'Save your RailRadar key first.':e.message}b.disabled=false;rrUI()}
+function findTrAll(q){const a=findTr(q);if(!RRCAT||!q)return a;const out=a.slice(0,12),l=q.toLowerCase(),d=/^\d+$/.test(q);
+  for(const[n,v]of RRCAT.m){if(out.length>=16)break;if(RRCAT.byN.has(n))continue;if(d?n.startsWith(q):v.nm.toLowerCase().includes(l))out.push({rrOnly:true,n,nm:v.nm,src:v.src,dst:v.dst})}return out}
+// today's schedule (stops with coordinates) + track geometry for one train: 2 requests, cached for a week
+async function rrRoute(n){const c=await dbGet('route',n);if(c&&Date.now()-c.t<7*864e5)return c;
+  const sch=await rr(`/trains/${encodeURIComponent(n)}?haltsOnly=true`);let enc=null;try{const g=await rr(`/trains/${encodeURIComponent(n)}/route?format=polyline`);enc=g.encodedPolyline||g.polyline||(g.geometry&&g.geometry.encodedPolyline)||null}catch(e){}
+  const r={t:Date.now(),name:sch.train&&sch.train.name,type:sch.train&&sch.train.type,runDays:sch.train&&sch.train.runDays,distance:sch.train&&sch.train.distance,duration:sch.train&&sch.train.duration,
+    stops:(sch.route||[]).filter(x=>x.isHalt!==false).map(x=>({code:x.station&&x.station.code,name:x.station&&x.station.name,lat:x.station&&x.station.lat,lng:x.station&&x.station.lng,arr:x.arrival,dep:x.departure,day:x.departureDay||x.arrivalDay,km:x.distance,pf:x.platform})),enc};
+  await dbPut('route',n,r);dbApplyRoute(r);return r}
+async function showRR(t){curT=t;tab('train');$('trainIn').value=`${t.n} ${t.nm}`;const out=$('trainOut');
+  out.innerHTML=`<div class="live" id="trLive">${liveTrHTML(t)}</div><p class="sum">Loading today's route from RailRadar…</p>`;
+  let r;try{r=await rrRoute(t.n)}catch(e){out.innerHTML=`<div class="live" id="trLive">${liveTrHTML(t)}</div>`+(e.nokey?noKey:`<p class="lerr">${esc(e.message)}</p>`);return}
+  if(curT!==t)return;const stops=r.stops.map(x=>({...x,x:x.lng!=null?PX(x.lng):null,y:x.lat!=null?PY(x.lat):null}));
+  const geo=RRGEO.get(t.n)||(r.enc?poly(r.enc):null);
+  const days=(r.runDays||[]).join(' ');
+  out.innerHTML=`<div class="live" id="trLive">${liveTrHTML(t)}</div><div class="tr" style="cursor:default"><div class="t"><span class="n">${esc(t.n)}</span><span class="nm">${esc(r.name||t.nm)}</span></div>
+    <div class="sub">${esc(stops[0]?stops[0].name:'')} → ${esc(stops.length?stops[stops.length-1].name:'')}</div>
+    <div class="sub">${stops.length} stops${r.distance?` · ${Math.round(r.distance)} km`:''}${r.duration?` · ${dur(r.duration)}`:''}${r.type?` · ${esc(r.type)}`:''}${days?` · runs ${esc(days)}`:''}</div>
+    <div class="sub" style="font-size:13px">Current timetable and track from RailRadar${t.rrOnly?'':' · <a href="#" data-local>show the 2017 timetable</a>'}</div></div>
+    <ol class="stops" style="margin-top:12px">${stops.map((x,j)=>`<li${x.code&&CODE[x.code]!=null?` data-s="${CODE[x.code]}"`:''}><span>${esc(x.name||x.code)} <span class="c">${esc(x.code||'')}${x.pf?` · PF ${esc(x.pf)}`:''}</span></span><span class="tt">${j===0?'dep '+esc(x.dep||''):j===stops.length-1?'arr '+esc(x.arr||''):esc(x.arr||'')+' – '+esc(x.dep||'')}</span><span class="c">Day ${x.day||1}</span><span class="k">${x.km!=null?Math.round(x.km)+' km':''}</span></li>`).join('')}</ol>`;
+  HL={trains:[],marks:[],single:true,rr:{stops,geo}};fitStations(stops.filter(x=>x.x!=null));draw()}
+// list of trains being followed live, with one refresh for all
+function liveList(){const b=$('livelist');if(!b)return;const L=[...LIVE.tr.values()].filter(c=>c.tr);
+  b.innerHTML=L.length?`<span>Live on map</span>${L.map(c=>`<span class="pc"><button data-lgo="${esc(c.tr.n)}">${esc(c.pos?c.pos.label:c.tr.n)}</button><button data-lun="${esc(c.tr.n)}" aria-label="Stop following ${esc(c.tr.n)}">×</button></span>`).join('')}<button class="btn" id="lrefresh" style="min-height:32px">Refresh all (${L.length})</button>`:''}
+$('livelist').addEventListener('click',async e=>{const g=e.target.closest('[data-lgo]'),u=e.target.closest('[data-lun]');
+  if(u){LIVE.tr.delete(u.dataset.lun);liveList();draw();return}
+  if(g){const c=LIVE.tr.get(g.dataset.lgo);if(c){c.tr.rrOnly?showRR(c.tr):showTrain(c.tr);if(c.pos)fitBox(c.pos.x-1.5,c.pos.y-1.5,c.pos.x+1.5,c.pos.y+1.5)}return}
+  if(e.target.id==='lrefresh'){e.target.disabled=true;for(const c of[...LIVE.tr.values()]){try{if(curT===c.tr&&$('trLive'))await liveTrain(c.tr);else await liveTrainQuiet(c.tr)}catch(er){}}liveList();draw()}});
+async function liveTrainQuiet(t){const d=await rr(`/trains/${encodeURIComponent(t.n)}/live?includeCoordinates=true`),cl=d.currentLocation||{},co=cl.coordinates,c=LIVE.tr.get(t.n);if(!c||!co)return;const dl=cl.delayMinutes??d.delayMinutes;
+  c.pos={x:PX(co.lng),y:PY(co.lat),brg:cl.bearingDegrees,label:`${t.n} · ${dl>0?'+'+dl+' min':dl<0?dl+' min':'on time'}`};c.t=Date.now()}
+// journey: trains running between the two stations today, with live delay at the start station
+async function liveJourney(){const box=$('jLive');if(!box||jA==null||jB==null)return;box.innerHTML='<p class="sum">Asking RailRadar…</p>';
+  try{const d=await rr(`/trains/between/${encodeURIComponent(S[jA].c)}/${encodeURIComponent(S[jB].c)}?live=true&date=${istDate()}`);dbPut('between',S[jA].c+'-'+S[jB].c+'-'+istDate(),d);const L=d.trains||[];
+    box.innerHTML=`<div class="lcard"><div class="big">Today, live · ${L.length} trains</div><div class="sub" style="color:var(--mut);font-size:13px">${esc(d.from?d.from.name:S[jA].n)} → ${esc(d.to?d.to.name:S[jB].n)} · times in IST · RailRadar</div><table>${L.map(x=>{const tr=x.train||{},lv=x.live||{},known=RRCAT&&RRCAT.byN.get(String(tr.number))||T.find(o=>o.n===String(tr.number));
+      return`<tr data-jt="${esc(tr.number)}" style="cursor:pointer"><td><b>${esc(tr.number)}</b> ${esc(tr.name||'')}<br><span style="color:var(--mut)">${esc(x.from&&x.from.departure||'')} → ${esc(x.to&&x.to.arrival||'')}${x.duration?` · ${dur(x.duration)}`:''}</span></td><td class="r">${lv.type?esc(String(lv.type).replace(/-/g,' '))+'<br>':''}${lv.expectedDepartureTime?'dep '+tIST(lv.expectedDepartureTime)+'<br>':''}${lv.type==='cancelled'?'<span class="late">cancelled</span>':delayTxt(lv.delayMinutes)}</td></tr>`}).join('')}</table></div>`}
+  catch(e){box.innerHTML=e.nokey?noKey:`<p class="lerr">${esc(e.message)}</p>`}}
+function openTrainNo(n,nm){n=String(n);const t=T.find(o=>o.n===n);if(t){tab('train');showTrain(t)}else{const v=RRCAT&&RRCAT.m.get(n);showRR({rrOnly:true,n,nm:nm||(v&&v.nm)||n,src:v?v.src:'',dst:v?v.dst:''})}}
+$('jOut').addEventListener('click',e=>{if(e.target.closest('#jLiveBtn')){e.stopPropagation();liveJourney();return}const r=e.target.closest('tr[data-jt]');if(r){e.stopPropagation();openTrainNo(r.dataset.jt)}},true);
+// disruptions today
+async function liveExc(){const box=$('excOut');box.innerHTML='<p class="sum">Asking RailRadar…</p>';
+  try{const d=await rr('/trains/exceptions');dbPut('exceptions',istDate(),d);const _e=0,sm=d.summary||{},L=d.trains||[];
+    box.innerHTML=`<p class="sum">${sm.total??L.length} trains affected: ${sm.cancelled||0} cancelled, ${sm.partiallyCancelled||0} partly cancelled, ${sm.diverted||0} diverted, ${sm.rescheduled||0} rescheduled.</p><div class="lcard"><table>${L.slice(0,200).map(x=>`<tr data-jt="${esc(x.trainNumber)}" style="cursor:pointer"><td><b>${esc(x.trainNumber)}</b> ${esc(x.trainName||'')}<br><span style="color:var(--mut)">${esc(x.message||'')}</span></td><td class="r"><span class="late">${esc(String(x.primaryType||x.status||'').replace(/_/g,' '))}</span><br>${esc(x.startDate||'')}</td></tr>`).join('')}</table></div>`}
+  catch(e){box.innerHTML=e.nokey?noKey:`<p class="lerr">${esc(e.message)}</p>`}}
+$('excbtn').onclick=liveExc;$('excOut').addEventListener('click',e=>{const r=e.target.closest('tr[data-jt]');if(r)openTrainNo(r.dataset.jt)});
+$('catbtn').onclick=catLoad;
+
+
+// ---------- local database (IndexedDB): every RailRadar answer is kept on the device ----------
+let DBP=null;const db=()=>DBP||(DBP=new Promise((ok,no)=>{const q=indexedDB.open('hello-railways',1);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains('rr')){const st=d.createObjectStore('rr',{keyPath:'k'});st.createIndex('kind','kind')}};q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}));
+async function dbPut(kind,id,data){try{const d=await db();await new Promise((ok,no)=>{const tx=d.transaction('rr','readwrite');tx.objectStore('rr').put({k:kind+':'+id,kind,id:String(id),t:Date.now(),data});tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});dbInfo()}catch(e){console.warn('db',e)}}
+async function dbGet(kind,id){try{const d=await db();return await new Promise(ok=>{const q=d.transaction('rr').objectStore('rr').get(kind+':'+id);q.onsuccess=()=>ok(q.result?q.result.data:null);q.onerror=()=>ok(null)})}catch(e){return null}}
+async function dbAll(kind){try{const d=await db();return await new Promise(ok=>{const st=d.transaction('rr').objectStore('rr'),q=kind?st.index('kind').getAll(kind):st.getAll();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>ok([])})}catch(e){return[]}}
+async function dbInfo(){const all=await dbAll(),m={};for(const r of all)m[r.kind]=(m[r.kind]||0)+1;const names={route:'train routes',station:'stations',catalogue:'train list',pnr:'PNRs',seats:'seat checks',fare:'fares',coaches:'coach layouts',delay:'delay histories',live:'live statuses',board:'station boards',between:'journey searches',exceptions:'disruption lists'};
+  const e=$('dbmsg');if(e)e.textContent=all.length?Object.entries(m).map(([k,v])=>`${v} ${names[k]||k}`).join(' · '):'Nothing saved yet.';return all}
+$('dbExport').onclick=async()=>{const all=await dbAll();const b=new Blob([JSON.stringify({app:'Hello-IRCTC-railways',exported:new Date().toISOString(),records:all},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='hello-railways-saved.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+$('dbClear').onclick=async()=>{if(!confirm('Delete all saved RailRadar data on this device?'))return;const d=await db();d.transaction('rr','readwrite').objectStore('rr').clear().onsuccess=()=>dbInfo()};
+// stations learnt from RailRadar answers update the map: missing positions are filled, new stations are added
+function dbApplyStation(code,name,lat,lng){if(!code||lat==null||lng==null)return;code=String(code).toUpperCase();const i=CODE[code];
+  if(i!=null){const s=S[i];if(s.x==null){s.lat=lat;s.lon=lng;s.x=PX(lng);s.y=PY(lat);s.est=0;s.rr=1}return}
+  const s={i:S.length,c:code,n:name||code,lat,lon:lng,st:'',est:0,cnt:0,x:PX(lng),y:PY(lat),rr:1};S.push(s);CODE[code]=s.i;SI.off=Int32Array.from([...SI.off,SI.off[SI.off.length-1]])}
+function dbApplyRoute(r){for(const x of r.stops||[])dbApplyStation(x.code,x.name,x.lat,x.lng)}
+async function dbBoot(){const cat=await dbGet('catalogue','trains');if(cat&&cat.txt)catApply(cat.txt);
+  for(const r of await dbAll('route'))dbApplyRoute(r.data);for(const r of await dbAll('station'))if(r.data)dbApplyStation(r.data.code,r.data.name,r.data.lat,r.data.lng);dbInfo();draw()}
+{const go=()=>ready?dbBoot():setTimeout(go,300);go()}
+// cached call: answer from the device when fresh enough, otherwise from RailRadar (and saved)
+async function rrc(kind,id,path,maxAge){if(maxAge){const c=await dbGet(kind,id);if(c&&Date.now()-c._t<maxAge)return c}const d=await rr(path);d._t=Date.now();await dbPut(kind,id,d);return d}
+const ageTxt=t=>t?`saved ${ago(t)}`:'';
+// coach layout
+const coachCls=(c,k)=>{k=String(k||'').toUpperCase();if(/^(ENG|LOCO)/i.test(c)||k==='LOCO')return'eng';if(k)return k==='1A'||k==='EA'||k==='EC'?'ac1':k==='2A'||k==='CC'?'ac2':k==='3A'||k==='3E'?'ac3':k==='SL'?'sl':'gn';return/^H/i.test(c)?'ac1':/^A/i.test(c)?'ac2':/^B|^M/i.test(c)?'ac3':/^S\d/i.test(c)?'sl':'gn'};
+async function coaches(t){const box=$('trExtra');box.innerHTML='<p class="sum">Loading coach layout…</p>';
+  try{const d=await rrc('coaches',t.n,`/trains/${encodeURIComponent(t.n)}/coaches`,30*864e5);const rk=d.rake||[];
+    const parts=rk.length?rk.map(c=>`<span class="${coachCls(c.code||'',c.classType)}" title="${esc((c.classType||'')+' '+(c.className||''))}">${esc(c.code||'')}</span>`):String(d.coachPosition||'').split('-').filter(Boolean).map(c=>`<span class="${coachCls(c)}">${esc(c)}</span>`);
+    const sum=d.summary?Object.entries(d.summary).map(([k,v])=>`${v}× ${esc(k)}`).join(' · '):'';
+    box.innerHTML=`<div class="lcard"><div class="big">Coach layout · ${d.totalCoaches||parts.length} coaches</div><div class="rake">${parts.join('')}</div><div class="sub" style="color:var(--mut);font-size:13px">${sum}${sum?' · ':''}engine end first · ${ageTxt(d._t)} · RailRadar</div></div>`}
+  catch(e){box.innerHTML=e.nokey?noKey:`<p class="lerr">${esc(e.message)}</p>`}}
+// delay history
+async function history(t){const box=$('trExtra');box.innerHTML='<p class="sum">Loading delay history…</p>';
+  try{const d=await rrc('delay',t.n,`/trains/${encodeURIComponent(t.n)}/delay`,12*36e5);const sm=d.summary||{},rt=d.route||[];
+    box.innerHTML=`<div class="lcard"><div class="big">Delay history</div>${rt.length?`<div>Average arrival delay <b>${Math.round(sm.averageArrivalDelayMinutes||0)} min</b> · on time ${Math.round(sm.punctualityPercentage||0)}%${sm.maxDelayStation?` · worst at ${esc(sm.maxDelayStation.stationName||sm.maxDelayStation.stationCode)} (${sm.maxDelayStation.delayMinutes} min)`:''}</div>
+      <table>${rt.map(r=>{const a=r.arrivalDelayMinutes??r.delayArrival,dp=r.departureDelayMinutes??r.delayDeparture;return`<tr><td>${esc(r.stationName||r.stationCode)}</td><td class="r">${a!=null?`arr ${delayTxt(Math.round(a))}`:''}${dp!=null&&a!=null?'<br>':''}${dp!=null?`dep ${delayTxt(Math.round(dp))}`:''}</td></tr>`}).join('')}</table>`:`<p class="sum">${esc(d.message||'No history for this train yet.')}</p>`}
+      <div class="sub" style="color:var(--mut);font-size:13px">${ageTxt(d._t)} · RailRadar</div></div>`}
+  catch(e){box.innerHTML=e.nokey?noKey:`<p class="lerr">${esc(e.message)}</p>`}}
+// tickets: PNR
+const pnrRow=p=>`<tr><td>Passenger ${p.passengerNumber}<br><span style="color:var(--mut)">booked ${esc(p.bookingStatus||'')}</span></td><td class="r"><b class="${p.isConfirmed?'ontime':p.isCancelled?'late':''}">${esc(p.currentStatus||'')}</b>${p.coach?`<br>${esc(p.coach)} ${esc(p.berthNumber??'')} ${esc(p.berthCode||'')}`:''}</td></tr>`;
+function pnrHTML(d,pr){const tr=d.train||{},j=d.journey||{},ch=d.charting||{};
+  return`<div class="lcard"><div class="big">PNR ${esc(d.pnrNumber)} · ${esc(tr.number||'')} ${esc(tr.name||'')}</div><div>${esc(tr.boardingPoint?tr.boardingPoint.name||tr.boardingPoint.code:'')} → ${esc(tr.reservationUpto?tr.reservationUpto.name||tr.reservationUpto.code:'')} · ${esc(j.date||'')} · ${esc(j.class||'')} ${esc(j.quota||'')}${j.bookingFare?` · ₹${esc(j.bookingFare)}`:''}</div>
+    <div class="sub" style="color:var(--mut);font-size:13px">Chart ${ch.isPrepared?'prepared':'not prepared yet'} · ${ageTxt(d._t)}</div><table>${(d.passengers||[]).map(pnrRow).join('')}</table>
+    ${pr?`<div style="margin-top:6px"><b>${esc(pr.header||'')}</b> · ${Math.round((pr.probability||0)*100)}% chance of confirmation</div>`:(d.passengers||[]).some(p=>p.isWaitlisted||p.isRAC)?'<button class="btn" id="pnrPred" style="margin-top:6px">Confirmation chance</button>':''}</div>`}
+async function pnr(force){const v=$('pnrIn').value.replace(/\D/g,'');const out=$('pnrOut');if(v.length!==10){out.innerHTML='<p class="lerr">A PNR has 10 digits.</p>';return}
+  out.innerHTML='<p class="sum">Checking…</p>';try{const d=await rrc('pnr',v,`/pnr/${v}`,force?0:0);const pr=await dbGet('pnrpred',v);out.innerHTML=pnrHTML(d,pr)}
+  catch(e){const old=await dbGet('pnr',v);out.innerHTML=(e.nokey?noKey:`<p class="lerr">${esc(e.message)}</p>`)+(old?pnrHTML(old):'')}savedPnrs()}
+async function savedPnrs(){const L=(await dbAll('pnr')).sort((a,b)=>b.t-a.t).slice(0,8);const out=$('pnrOut');if(!L.length||out.querySelector('#pnrSaved'))return;
+  out.insertAdjacentHTML('beforeend',`<div id="pnrSaved" class="sum" style="font-size:13px;margin-top:6px">Saved: ${L.map(r=>`<a href="#" data-pnr="${esc(r.id)}">${esc(r.id)}</a> (${esc((r.data.train||{}).number||'')})`).join(' · ')}</div>`)}
+$('pnrBtn').onclick=()=>pnr(true);$('pnrIn').addEventListener('keydown',e=>{if(e.key==='Enter')pnr(true)});
+$('pnrOut').addEventListener('click',async e=>{const a=e.target.closest('[data-pnr]');if(a){e.preventDefault();$('pnrIn').value=a.dataset.pnr;const d=await dbGet('pnr',a.dataset.pnr);if(d){$('pnrOut').innerHTML=pnrHTML(d,await dbGet('pnrpred',a.dataset.pnr));savedPnrs()}return}
+  if(e.target.id==='pnrPred'){const v=$('pnrIn').value.replace(/\D/g,'');try{const pr=await rr(`/pnr/${v}/prediction`);await dbPut('pnrpred',v,pr);$('pnrOut').innerHTML=pnrHTML(await dbGet('pnr',v),pr);savedPnrs()}catch(er){e.target.insertAdjacentHTML('afterend',`<p class="lerr">${esc(er.message)}</p>`)}}});
+// tickets: seats and fare
+function tkParams(){const n=$('tkTrain').value.trim(),f=$('tkFrom').value.trim().toUpperCase(),t=$('tkTo').value.trim().toUpperCase(),d=$('tkDate').value,c=$('tkClass').value,q=$('tkQuota').value;
+  if(!n||!f||!t||!d)throw new Error('Fill in the train number, from and to station codes, and the date.');return{n,f,t,d,c,q,id:[n,f,t,d,c,q].join('/'),qs:`source=${encodeURIComponent(f)}&destination=${encodeURIComponent(t)}&journeyDate=${d}&classCode=${c}&quotaCode=${q}`}}
+async function seats(){const out=$('tkOut');let p;try{p=tkParams()}catch(e){out.innerHTML=`<p class="lerr">${esc(e.message)}</p>`;return}out.innerHTML='<p class="sum">Checking seats…</p>';
+  try{const d=await rrc('seats',p.id,`/trains/${encodeURIComponent(p.n)}/seats?${p.qs}`,30*60e3);
+    out.innerHTML=`<div class="lcard"><div class="big">${esc(d.trainNumber||p.n)} ${esc(d.trainName||'')} · ${esc(p.c)} ${esc(p.q)}</div><div class="sub" style="color:var(--mut);font-size:13px">${esc(p.f)} → ${esc(p.t)} · ${ageTxt(d._t)}</div>
+      <div class="cal">${(d.calendar||[]).map(x=>`<div class="${x.isAvailable?'ok':'wl'}"><b>${esc(x.date||x.rawDate||'')}</b><br>${esc(x.status||'')}</div>`).join('')}</div></div>`}
+  catch(e){out.innerHTML=e.nokey?noKey:`<p class="lerr">${esc(e.message)}</p>`}}
+async function fare(){const out=$('tkOut');let p;try{p=tkParams()}catch(e){out.innerHTML=`<p class="lerr">${esc(e.message)}</p>`;return}out.innerHTML='<p class="sum">Getting the fare…</p>';
+  try{const d=await rrc('fare',p.id,`/trains/${encodeURIComponent(p.n)}/fare?${p.qs}`,24*36e5),b=d.breakdown||{};const lab={baseFare:'Base fare',reservationCharge:'Reservation',superfastCharge:'Superfast',otherCharge:'Other',tatkalFare:'Tatkal',goodsServiceTax:'GST',cateringCharge:'Catering',dynamicFare:'Dynamic fare'};
+    out.innerHTML=`<div class="lcard"><div class="big">₹${esc(b.totalFare??'—')} · ${esc(p.c)} ${esc(p.q)}</div><div class="sub" style="color:var(--mut);font-size:13px">${esc(d.trainNumber||p.n)} ${esc(d.trainName||'')} · ${esc(p.f)} → ${esc(p.t)}${d.distance?` · ${esc(d.distance)} km`:''} · ${ageTxt(d._t)}</div>
+      <table>${Object.entries(lab).filter(([k])=>b[k]!=null&&+b[k]!==0).map(([k,l])=>`<tr><td>${l}</td><td class="r">₹${esc(b[k])}</td></tr>`).join('')}</table></div>`}
+  catch(e){out.innerHTML=e.nokey?noKey:`<p class="lerr">${esc(e.message)}</p>`}}
+$('seatBtn').onclick=seats;$('fareBtn').onclick=fare;
+$('t-tickets').addEventListener('click',()=>{tab('tickets');savedPnrs()});
+{const d=new Date(Date.now()+330*60000+864e5);$('tkDate').value=d.toISOString().slice(0,10)}
+function toTickets(t){$('tkTrain').value=t.n;if(!t.rrOnly&&t.f){$('tkFrom').value=S[t.f[0]].c;$('tkTo').value=S[t.f[(t.k-1)*4]].c}else if(t.src){$('tkFrom').value=t.src;$('tkTo').value=t.dst}tab('tickets')}
+
+// station: current timetable from RailRadar (saved), also fills in the station's position
+async function stTimetable(si){const s=S[si],box=$('stLive');box.insertAdjacentHTML('beforeend','<p class="sum" data-tmp>Loading timetable…</p>');let html;
+  try{const d=await rrc('sttt',s.c,`/stations/${encodeURIComponent(s.c)}/trains`,7*864e5),st=d.station||{};if(st.code){dbPut('station',st.code,st);dbApplyStation(st.code,st.name,st.lat,st.lng)}
+    const L=(d.trains||[]).slice().sort((a,b)=>String(a.stop&&(a.stop.departure||a.stop.arrival)||'~').localeCompare(String(b.stop&&(b.stop.departure||b.stop.arrival)||'~')));
+    html=`<div class="lcard"><div class="big">${esc(st.name||s.n)} · ${d.count??L.length} trains today</div><div class="sub" style="color:var(--mut);font-size:13px">${st.city?esc(st.city)+' · ':''}${st.railwayLines?esc([].concat(st.railwayLines).join(', '))+' · ':''}${ageTxt(d._t)} · RailRadar</div>
+      <table>${L.slice(0,300).map(x=>{const tr=x.train||{},sp=x.stop||{};return`<tr data-tn2="${esc(tr.number)}" style="cursor:pointer"><td><b>${esc(tr.number)}</b> ${esc(tr.name||'')}<br><span style="color:var(--mut)">${esc(tr.source&&tr.source.name||'')} → ${esc(tr.destination&&tr.destination.name||'')}</span></td><td class="r">${sp.arrival?'arr '+esc(sp.arrival)+'<br>':''}${sp.departure?'dep '+esc(sp.departure):''}</td></tr>`}).join('')}</table></div>`}
+  catch(e){html=e.nokey?noKey:`<p class="lerr">${esc(e.message)}</p>`}
+  if(curS===si)box.innerHTML=liveStHTML(s).replace(/(<\/div>)[\s\S]*$/,'$1')+html}
+$('stOut').addEventListener('click',e=>{const r=e.target.closest('tr[data-tn2]');if(r){e.stopPropagation();openTrainNo(r.dataset.tn2)}},true);
 
 // ---------- start ----------
 function start(){
